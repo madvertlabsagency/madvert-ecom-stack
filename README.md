@@ -11,7 +11,7 @@ Multi-brand shipment tracking and logistics control for Shopify brands. Earthly 
 - **No AI dependency.** No Anthropic, OpenAI or agent APIs.
 
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn-style UI · Supabase (Postgres, Auth, RLS, Storage)
-· Postgres-backed durable job queue · Vercel (+ Vercel Cron) · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
+· Postgres-backed durable job queue · Vercel · Supabase Cron · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
 Resend · WhatsApp Cloud API · Vitest · Playwright.
 
 ## Quick start (local)

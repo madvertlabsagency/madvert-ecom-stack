@@ -27,5 +27,5 @@ Tests: 31 unit, 32 database/integration, 8 end-to-end browser (real theme files 
 ## Known gaps
 - Designer settings drive the admin preview only; the EE storefront uses the Shopify theme editor (intended).
 - Urdu tracking copy not written yet (add `locales/ur.json` in the theme).
-- Per-minute cron needs Vercel Pro, or Supabase Cron calling the same endpoints.
+- Frequent scheduling runs from Supabase Cron (`scripts/supabase-cron.sql`); Vercel Hobby only allows daily crons.
 - Shopify compliance redaction is logged; automated per-customer redaction is a follow-up.

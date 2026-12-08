@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-/** Durable job worker. Triggered every minute (Vercel Cron and/or Supabase Cron). */
+/** Durable job worker. Triggered every minute by Supabase Cron (daily Vercel cron as a safety net). */
 async function run(req: Request) {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const result = await runJobs(`cron-${Date.now()}`, 50_000, 10);
