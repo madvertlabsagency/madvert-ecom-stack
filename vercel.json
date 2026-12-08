@@ -2,17 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "crons": [
-    {
-      "path": "/api/jobs/run",
-      "schedule": "* * * * *"
-    },
-    {
-      "path": "/api/cron/sweep",
-      "schedule": "*/15 * * * *"
-    },
-    {
-      "path": "/api/cron/profit-sheets",
-      "schedule": "*/5 * * * *"
-    }
+    { "path": "/api/jobs/run", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/sweep", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/profit-sheets", "schedule": "45 3 * * *" }
   ]
 }

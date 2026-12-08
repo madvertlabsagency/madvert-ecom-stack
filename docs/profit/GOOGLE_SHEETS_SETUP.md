@@ -7,7 +7,7 @@ service account).
 
 - One-way: the app writes; edits in the sheet never change the books. Written tabs get a warning-only protection.
 - Every posted or voided record is queued (`profit.sheet_outbox`) in the same transaction that posts it, with a
-  version number. A job every 5 minutes (`/api/cron/profit-sheets`) writes the latest version of each record,
+  version number. A job every 5 minutes (`/api/cron/profit-sheets`, scheduled by Supabase Cron; see DEPLOYMENT.md) writes the latest version of each record,
   **updating its existing row in place** (matched by Record ID in column A) or appending a new one. No duplicates.
 - Failures (quota, permissions) are kept and retried on the next run; the error shows on the Integrations page.
 - Tabs are created on first use from the 26 defined tabs: Executive Summary, Sales, Offline Sales, Expenses,

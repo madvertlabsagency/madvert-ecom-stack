@@ -17,9 +17,11 @@
    `MT_ADMIN_HOSTS` (the admin hostname), `MT_BOOTSTRAP_ADMIN_EMAILS`, `CRON_SECRET` (≥24 chars),
    `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`; later `RESEND_API_KEY`, `WHATSAPP_ACCESS_TOKEN`,
    `WHATSAPP_PHONE_NUMBER_ID`. Never set `SHOPIFY_API_BASE_OVERRIDE` in production.
-3. Deploy. `vercel.json` registers crons: `/api/jobs/run` every minute and `/api/cron/sweep` every 15 minutes
-   (per-minute crons need a Vercel Pro plan; on Hobby, use Supabase Cron + pg_net to call the same URLs with
-   `Authorization: Bearer $CRON_SECRET`).
+3. Deploy. `vercel.json` only registers **daily** safety-net crons, because Vercel Hobby rejects any cron that runs
+   more than once a day (the deployment fails). The real schedule (jobs every minute, sweep every 15 minutes) runs
+   from Supabase Cron: run `scripts/supabase-cron.sql` once (instructions inside; secrets come from Supabase Vault).
+   On Vercel Pro you may instead set the vercel.json schedules to `* * * * *` and `*/15 * * * *`.
+   Webhooks also start a worker right after responding, so new orders don't wait for the cron.
 4. Optional custom admin domain (e.g. `track-admin.madvertlabs.com`); put it in `MT_ADMIN_HOSTS`.
 5. Check `GET /api/health` returns `{ "ok": true }`.
 

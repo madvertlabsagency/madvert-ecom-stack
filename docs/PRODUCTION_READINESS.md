@@ -4,7 +4,7 @@
 - [ ] Supabase project created; migrations applied; `core`/`track` not exposed in Data API
 - [ ] Staff auth configured (email), bootstrap admin emails set
 - [ ] Vercel project with all env vars; `MT_ENCRYPTION_KEY` backed up offline
-- [ ] Crons running (`/api/jobs/run` every minute, `/api/cron/sweep` every 15 min); `/api/health` ok
+- [ ] Supabase Cron set up from `scripts/supabase-cron.sql` (jobs every minute, sweep every 15 min); `/api/health` ok
 - [ ] `MT_ADMIN_HOSTS` set; customer domains return 404 for admin paths
 
 ## Shopify

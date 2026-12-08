@@ -40,7 +40,7 @@ Abbreviations: FE frontend · BE backend · DB database · Ext external dependen
 | # | Requirement | Status | FE | BE | DB | Ext | Auto | T | Live? |
 |---|---|---|---|---|---|---|---|---|---|
 | B1 | Next.js App Router, TypeScript, Tailwind, shadcn-style UI, Zod, Recharts | ✅ | all pages | – | – | – | – | build | Yes |
-| B2 | Supabase Postgres, Auth, RLS, Storage; Cron | ✅ (Vercel Cron; Supabase Cron documented as alternative) | login | auth.ts | migrations | Supabase project | cron | D, E | After setup |
+| B2 | Supabase Postgres, Auth, RLS, Storage; Cron | ✅ (Supabase Cron for frequent runs; daily Vercel cron safety net) | login | auth.ts | migrations | Supabase project | cron | D, E | After setup |
 | B3 | Organizations, brands, stores, staff, domains, themes | ✅ | Brands, Team | brand-actions | core.* | – | – | D, E | After setup |
 | B4 | Roles owner/admin/operations/finance/support/viewer | ✅ | Team | can/assertCan + RLS | members tables | – | – | D | After setup |
 | B5 | Custom domain verification | ✅ | Brands | DNS TXT check | brand_domains | DNS | – | – | After setup |

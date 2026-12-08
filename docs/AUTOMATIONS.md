@@ -26,5 +26,5 @@ confirmation/shipping emails are not duplicated (`SHOPIFY_NATIVE_EMAIL_EVENTS`);
 ## Jobs
 `core.background_jobs` types: `webhook.process`, `shipment.status_changed`, `tracking.refresh`,
 `shopify.import_orders`, `shopify.writeback`, `notification.send`, `automation.sweep`. Exponential backoff; after max attempts a job becomes
-`dead` and shows in System health with a Retry button. Workers: `/api/jobs/run` (cron) and an `after()` worker
-started by each webhook. Sweep: `/api/cron/sweep` every 15 minutes.
+`dead` and shows in System health with a Retry button. Workers: `/api/jobs/run` (Supabase Cron every minute, daily Vercel safety net) and an `after()` worker
+started by each webhook. Sweep: `/api/cron/sweep` every 15 minutes (Supabase Cron).

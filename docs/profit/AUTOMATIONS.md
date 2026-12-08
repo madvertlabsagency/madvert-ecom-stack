@@ -2,7 +2,7 @@
 
 | Automation | Status | Where |
 | --- | --- | --- |
-| Google Sheets sync every 5 minutes | Built | `/api/cron/profit-sheets`, `vercel.json` |
+| Google Sheets sync every 5 minutes | Built | `/api/cron/profit-sheets`: every 5 minutes via Supabase Cron (`scripts/supabase-cron.sql`), daily safety net in `vercel.json` (Vercel Hobby allows daily crons only) |
 | Sheet row queued on every post/void (same transaction) | Built | `sheets/outbox.ts` |
 | Duplicate receipt detection on upload | Built | `receipts.ts` |
 | Duplicate order protection (order number, idempotency keys) | Built | database unique indexes |

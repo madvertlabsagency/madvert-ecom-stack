@@ -8,7 +8,7 @@
                                         Webhooks (orders, fulfillments…) ───▶ /api/webhooks/shopify  ── persist+enqueue
                                         Admin GraphQL API ◀── client-credentials token ── jobs / importer / write-back
  Courier or aggregator ───────────────────────────────────────────────────▶ /api/webhooks/courier/:provider/:connectionId
- Vercel Cron (1 min / 15 min) ─────────────────────────────────────────────▶ /api/jobs/run, /api/cron/sweep
+Supabase Cron (1 min / 15 min) ───────────────────────────────────────────▶ /api/jobs/run, /api/cron/sweep
  Staff browser ── Supabase Auth session ──────────────────────────────────▶ admin pages + server actions ── asUser (RLS)
                                                                           ──▶ Resend / WhatsApp Cloud API (when enabled)
 ```
