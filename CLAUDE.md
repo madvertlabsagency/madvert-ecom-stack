@@ -23,3 +23,17 @@ Read docs/ARCHITECTURE.md and docs/SECURITY.md first. Non-negotiable rules:
    repo's `main` deploys to the live store.
 9. Tests: `npm test`, `npm run test:db`, `npm run test:e2e`. Add a test with every behaviour change.
 10. Commit no credentials. `.env*` files other than `.env.example` are ignored.
+
+## Madvert Profit (`/profit`, `profit` schema, `src/modules/profit`)
+
+Read docs/profit/ARCHITECTURE.md and ACCOUNTING_POLICIES.md first.
+
+11. **Money is integer minor units** (`bigint`; `money.ts`). Never use floats for amounts or rates; parse from strings.
+12. **The ledger is written only by `ledger.ts`** via posting templates in `templates.ts`. Entries must balance (the
+    database rejects them otherwise), are immutable, and respect `books_locked_through`. Fix mistakes with
+    `voidTransaction` (a reversal), never by editing journal rows.
+13. **Never assume a missing product cost is zero**: mark the sale `cost_status='missing'` and reports provisional.
+14. **Finance pages** use `requireFinance()`; writes go through server actions with `staffAction(..., 'finance')`.
+15. **AI output is a suggestion**: schema-validated, reviewed by a person, never posted automatically.
+16. **Google Sheets is a mirror**: queue rows in the same transaction (`enqueueSheetRow`); never read the sheet back into the books.
+17. Fixture with hand-checked figures: `tests/db/profit.test.ts` (explained in FINANCIAL_CALCULATIONS.md). Keep it passing.

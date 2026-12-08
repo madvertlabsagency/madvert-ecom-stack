@@ -3,6 +3,7 @@ import { requireFinance } from '@/modules/profit/context';
 import { Badge, Button, Card, Input, Label, PageHeader } from '@/components/ui';
 import { Flash, Section } from '@/components/profit/ui';
 import { connectSheetAction, syncSheetsNow } from '../actions';
+import { depsFromEnv } from '@/modules/profit/sheets/google';
 
 export const metadata = { title: 'Integrations' };
 type Tone = 'ok' | 'warn' | 'neutral' | 'bad' | 'info';
@@ -17,7 +18,9 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
     await tx`select count(*) filter (where status = 'pending')::int as pending, count(*) filter (where status = 'failed')::int as failed, count(*) filter (where status = 'synced')::int as synced from profit.sheet_outbox where brand_id = ${staff.brand.id}`,
     await tx`select count(*)::int as n, max(created_at) as last from profit.ai_usage where brand_id = ${staff.brand.id}`,
   ] as const);
-  const sheetsReady = Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  let saEmail: string | null = null; // the service account's email is not a secret; it is what the workbook is shared with
+  try { saEmail = depsFromEnv()?.account.client_email ?? null; } catch { saEmail = null; }
+  const sheetsReady = Boolean(saEmail);
   const aiKey = Boolean(process.env.ANTHROPIC_API_KEY);
   const card = (name: string, status: string, tone: Tone, body: React.ReactNode, doc: string) => (
     <Card className="p-4">
@@ -51,11 +54,12 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
             <p>Status: <Badge tone={sheet?.status === 'verified' ? 'ok' : sheet?.status === 'error' ? 'bad' : 'neutral'}>{sheet?.status === 'verified' ? 'Connected' : sheet?.status === 'error' ? 'Error' : sheetsReady ? 'Not connected' : 'Service account not configured'}</Badge></p>
             {sheet?.spreadsheet_title && <p className="mt-1">Workbook: <a className="text-electric" href={`https://docs.google.com/spreadsheets/d/${sheet.spreadsheet_id}`} target="_blank" rel="noreferrer">{sheet.spreadsheet_title}</a></p>}
             <p className="mt-1 text-xs text-muted">Last successful sync: {sheet?.last_synced_at ? new Date(sheet.last_synced_at).toLocaleString('en-GB', { timeZone: staff.brand.timezone }) : 'never'} · waiting {outbox!.pending} · failed {outbox!.failed} · written {outbox!.synced}</p>
+            <p className="mt-1 text-xs">Share the workbook with: {saEmail ? <code className="select-all">{saEmail}</code> : <span className="text-muted">set GOOGLE_SERVICE_ACCOUNT_JSON on the server first</span>}</p>
             {sheet?.last_error && <p className="mt-1 text-xs text-bad">{sheet.last_error}</p>}
             {sheet?.status === 'verified' && <form action={syncSheetsNow} className="mt-3"><Button size="sm">Sync now</Button></form>}
           </div>
           <form action={connectSheetAction} className="grid gap-2">
-            <Label hint="Create the workbook in your Google Drive, share it (Editor) with the service account email in the setup guide, then paste its link.">Workbook link or ID<Input name="spreadsheet" required defaultValue={sheet?.spreadsheet_id ?? ''} /></Label>
+            <Label hint="Create the workbook in your Google Drive, share it (Editor) with the service account email shown here, then paste its link.">Workbook link or ID<Input name="spreadsheet" required defaultValue={sheet?.spreadsheet_id ?? ''} /></Label>
             <Button variant="outline" className="w-fit">{sheet ? 'Reconnect and test' : 'Connect and test'}</Button>
           </form>
         </div>
