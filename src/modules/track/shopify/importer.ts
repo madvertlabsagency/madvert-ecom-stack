@@ -1,3 +1,4 @@
+import { audit } from '@/core/audit';
 import type { Tx } from '@/core/db';
 import { enqueue } from '@/core/jobs';
 import { graphql, type StoreRow } from './client';
@@ -56,6 +57,7 @@ export async function verifyStore(tx: Tx, brandId: string, storeId: string): Pro
     await tx`update core.stores set status = 'verified', verified_at = now(), last_error = null, display_name = ${d.shop.name} where id = ${storeId}`;
     await tx`insert into core.synchronization_logs (brand_id, integration, operation, status, message, finished_at)
              values (${brandId}, 'shopify', 'verify', 'succeeded', ${`Connected to ${d.shop.name}`}, now())`;
+    await audit(tx, { brandId, action: 'store.verified', entityType: 'store', entityId: storeId, details: { shop: st.shop_domain } });
     return { ok: true, message: `Connected to ${d.shop.name}` };
   } catch (err) {
     const msg = (err as Error).message.slice(0, 300);

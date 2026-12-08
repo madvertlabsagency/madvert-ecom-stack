@@ -6,7 +6,7 @@ import { VIEWS } from '@/modules/track/status';
 import { Badge, Card, Empty, LinkButton, PageHeader, Table, Td, Th } from '@/components/ui';
 import { FilterBar } from '@/components/admin/filters';
 import { StatusBadge } from '@/components/admin/status-badge';
-import { fmtDate, param } from '@/lib/utils';
+import { fmtDate, param, zonedDayRange } from '@/lib/utils';
 
 export const metadata = { title: 'Shipments' };
 
@@ -15,8 +15,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
   const staff = await requireBrand();
   const view = VIEWS[sp.view ?? ''] ? sp.view! : 'all';
   const page = Math.max(Number(sp.page ?? 1) || 1, 1);
-  const from = sp.from ? new Date(`${sp.from}T00:00:00+05:00`) : null;
-  const to = sp.to ? new Date(`${sp.to}T23:59:59.999+05:00`) : null;
+  const { from, to } = zonedDayRange(sp.from, sp.to, staff.brand.timezone);
   const { list, couriers } = await asUser(staff.userId, async (tx) => ({
     list: await listShipments(tx, { brandId: staff.brand.id, view, q: sp.q, courier: sp.courier, city: sp.city, status: sp.status, from, to, page, includeDemo: sp.demo === '1' }),
     couriers: await courierOptions(tx, staff.brand.id),

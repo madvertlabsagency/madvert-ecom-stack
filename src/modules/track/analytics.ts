@@ -1,7 +1,7 @@
 import type { Tx } from '@/core/db';
 import { VIEWS } from './status';
 
-export interface Filters { brandId: string; from: Date; to: Date; courier?: string | null; city?: string | null; status?: string | null; includeDemo?: boolean }
+export interface Filters { brandId: string; tz?: string; from: Date; to: Date; courier?: string | null; city?: string | null; status?: string | null; includeDemo?: boolean }
 
 /**
  * Metric definitions (also in docs/ANALYTICS.md). "Cohort" = shipments created in the date range that match the
@@ -79,7 +79,7 @@ export async function dashboard(tx: Tx, f: Filters) {
       from c group by 1, 2 order by 3 desc`;
 
   const daily = await tx`with c as (${cohort})
-    select to_char(date_trunc('day', created_at at time zone 'Asia/Karachi'), 'YYYY-MM-DD') as day, count(*)::int as created,
+    select to_char(date_trunc('day', created_at at time zone ${f.tz ?? 'Asia/Karachi'}), 'YYYY-MM-DD') as day, count(*)::int as created,
            count(*) filter (where current_status = 'delivered')::int as delivered
       from c group by 1 order by 1`;
 

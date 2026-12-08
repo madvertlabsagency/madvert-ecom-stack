@@ -12,9 +12,9 @@ export const metadata = { title: 'Courier partners' };
 export default async function Couriers({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const staff = await requireBrand();
-  const r = dateRange(sp);
+  const r = dateRange(sp, staff.brand.timezone);
   const { perf, providers, conns } = await asUser(staff.userId, async (tx) => ({
-    perf: (await dashboard(tx, { brandId: staff.brand.id, from: r.from, to: r.to, city: sp.city })).byCourier,
+    perf: (await dashboard(tx, { brandId: staff.brand.id, tz: staff.brand.timezone, from: r.from, to: r.to, city: sp.city })).byCourier,
     providers: await tx`select * from track.courier_providers order by case integration_status when 'available' then 0 when 'awaiting_documentation' then 1 else 2 end, name`,
     conns: await tx`select provider_code, label, status from track.courier_connections where brand_id = ${staff.brand.id}`,
   }));

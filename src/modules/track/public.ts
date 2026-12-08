@@ -40,7 +40,7 @@ export async function buildPublicView(tx: Tx, brandId: string, ref: { orderId: s
     ? (await tx`select order_number, placed_at, order_status, customer_first_name from track.orders where id = ${ref.orderId} and brand_id = ${brandId}`)[0]
     : null;
   const ships = ref.orderId
-    ? await tx`select * from track.shipments where order_id = ${ref.orderId} and brand_id = ${brandId} order by created_at`
+    ? await tx`select * from track.shipments where order_id = ${ref.orderId} and brand_id = ${brandId} order by created_at, tracking_number nulls last, id`
     : await tx`select * from track.shipments where id = ${ref.shipmentId} and brand_id = ${brandId}`;
   if (!order && ships.length === 0) return null;
   const items = ref.orderId
@@ -94,14 +94,15 @@ export type LookupOutcome =
 
 /**
  * Order number + verified email or phone. The order number alone is never enough.
+ * The per-IP limit falls back to a shared ceiling of 300 when Shopify does not pass the shopper's IP.
  * Phone verification compares a hash of the last 10 digits, so the full mobile number is needed. Rate limits: 8 tries per IP per 15 minutes, 5 per order number per hour.
  * Same "not found" answer for wrong order and wrong contact so order numbers can't be enumerated.
  */
-export async function lookupOrder(tx: Tx, brandId: string, input: unknown, ip: string, loggedInCustomerId: string | null): Promise<LookupOutcome> {
+export async function lookupOrder(tx: Tx, brandId: string, input: unknown, ip: string | null, loggedInCustomerId: string | null): Promise<LookupOutcome> {
   const p = LookupInput.safeParse(input);
   if (!p.success) return { ok: false, error: 'invalid' };
   const orderKey = p.data.order.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!(await allow(tx, `lookup:ip:${brandId}:${sha256(ip)}`, 900, 8))) return { ok: false, error: 'rate_limited' };
+  if (!(await allow(tx, `lookup:ip:${brandId}:${ip ? sha256(ip) : 'shared'}`, 900, ip ? 8 : 300))) return { ok: false, error: 'rate_limited' };
   if (!(await allow(tx, `lookup:order:${brandId}:${orderKey}`, 3600, 5))) return { ok: false, error: 'rate_limited' };
 
   const contact = p.data.contact;
@@ -124,8 +125,8 @@ export async function lookupOrder(tx: Tx, brandId: string, input: unknown, ip: s
   return view ? { ok: true, view } : { ok: false, error: 'not_found' };
 }
 
-export async function viewByToken(tx: Tx, brandId: string, token: string, ip: string): Promise<LookupOutcome> {
-  if (!(await allow(tx, `token:ip:${brandId}:${sha256(ip)}`, 300, 60))) return { ok: false, error: 'rate_limited' };
+export async function viewByToken(tx: Tx, brandId: string, token: string, ip: string | null): Promise<LookupOutcome> {
+  if (!(await allow(tx, `token:ip:${brandId}:${ip ? sha256(ip) : 'shared'}`, 300, ip ? 60 : 1500))) return { ok: false, error: 'rate_limited' };
   const ref = await resolveToken(tx, brandId, token);
   if (!ref) return { ok: false, error: 'not_found' };
   const view = await buildPublicView(tx, brandId, ref, token);

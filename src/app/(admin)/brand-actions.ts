@@ -1,4 +1,5 @@
 'use server';
+import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -34,14 +35,18 @@ export async function createBrand(form: FormData) {
   const staff = await requireStaff();
   const d = BrandIn.parse(Object.fromEntries(form));
   try { new Intl.DateTimeFormat('en', { timeZone: d.timezone }); } catch { throw new Error('Unknown time zone'); }
+  // The id is generated here: `insert ... returning` would be checked against the SELECT policy, which can't
+  // see the new brand until the statement ends, so Postgres would reject it.
+  const brandId = randomUUID();
   const id = await asUser(staff.userId, async (tx) => {
-    const [b] = await tx`insert into core.brands (organization_id, name, slug, currency, timezone) values (${d.organization_id}, ${d.name}, ${d.slug}, ${d.currency}, ${d.timezone}) returning id`;
-    await tx`insert into track.notification_settings (brand_id) values (${b!.id})`;
-    await tx`insert into track.brand_themes (brand_id) values (${b!.id})`;
-    await tx`insert into track.courier_connections (brand_id, provider_code, label, status, verified_at) values (${b!.id}, 'manual', 'Manual tracking', 'verified', now())`;
-    await ensureDefaultRules(tx, b!.id);
-    await audit(tx, { brandId: b!.id, action: 'brand.created', details: { name: d.name } });
-    return b!.id as string;
+    await tx`insert into core.brands (id, organization_id, name, slug, currency, timezone) values (${brandId}, ${d.organization_id}, ${d.name}, ${d.slug}, ${d.currency}, ${d.timezone})`;
+    const b = { id: brandId };
+    await tx`insert into track.notification_settings (brand_id) values (${b.id})`;
+    await tx`insert into track.brand_themes (brand_id) values (${b.id})`;
+    await tx`insert into track.courier_connections (brand_id, provider_code, label, status, verified_at) values (${b.id}, 'manual', 'Manual tracking', 'verified', now())`;
+    await ensureDefaultRules(tx, b.id);
+    await audit(tx, { brandId: b.id, action: 'brand.created', details: { name: d.name } });
+    return b.id;
   });
   (await cookies()).set('mt_brand', id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/' });
   redirect('/setup');

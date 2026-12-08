@@ -12,9 +12,9 @@ export const metadata = { title: 'Shipment analytics' };
 export default async function Analytics({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const staff = await requireBrand();
-  const r = dateRange(sp);
+  const r = dateRange(sp, staff.brand.timezone);
   const { d, couriers, org } = await asUser(staff.userId, async (tx) => ({
-    d: await dashboard(tx, { brandId: staff.brand.id, from: r.from, to: r.to, courier: sp.courier, city: sp.city, status: sp.status }),
+    d: await dashboard(tx, { brandId: staff.brand.id, tz: staff.brand.timezone, from: r.from, to: r.to, courier: sp.courier, city: sp.city, status: sp.status }),
     couriers: await courierOptions(tx, staff.brand.id),
     // Consolidated organization view: one row per brand the user can see (RLS-scoped).
     org: await tx`select b.name, count(s.id)::int as shipments, count(s.id) filter (where s.current_status = 'delivered')::int as delivered,
@@ -27,7 +27,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
   const drill: Record<string, string> = { awaiting_fulfillment: '/shipments?view=awaiting', in_transit: '/shipments?view=in_transit', out_for_delivery: '/shipments?view=out_for_delivery', delivered: '/shipments?view=delivered', failed_attempts: '/shipments?view=failed', rto: '/shipments?view=rto', delayed: '/exceptions?kind=delayed', pending_cod: '/cod?status=pending', overdue_cod: '/cod?status=overdue' };
   return (
     <>
-      <PageHeader title="Shipment analytics" description={`Reporting period: shipments created ${r.fromStr} to ${r.toStr} (Asia/Karachi). Demo data excluded.`} />
+      <PageHeader title="Shipment analytics" description={`Reporting period: shipments created ${r.fromStr} to ${r.toStr} (${r.tz}). Demo data excluded.`} />
       <FilterBar sp={sp} couriers={couriers} />
       <div className="grid gap-4 xl:grid-cols-2">
         <Card><CardHeader title="Volume over time" /><CardBody><VolumeChart data={d.daily as never} /></CardBody></Card>

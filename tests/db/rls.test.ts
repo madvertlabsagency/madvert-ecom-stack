@@ -63,4 +63,21 @@ describe('tenant isolation (RLS)', () => {
   it('anonymous role has no access to any table', async () => {
     await expect(asSystem(async (tx) => { await tx`set local role anon`; return tx`select * from track.shipments`; })).rejects.toThrow(/permission denied/);
   });
+  it('system work on a pooled connection previously used by a staff member still writes audit rows (empty claims setting)', async () => {
+    for (let i = 0; i < 12; i++) {
+      await asUser(A.userId, (tx) => tx`select 1`);
+      await asSystem((tx) => audit(tx, { brandId: A.brandId, actorKind: 'system', action: `pool.check.${i}` }));
+    }
+    const [r] = await asSystem((tx) => tx`select count(*)::int as n from core.audit_logs where brand_id = ${A.brandId} and action like 'pool.check.%' and actor_user_id is null`);
+    expect(r!.n).toBeGreaterThanOrEqual(12);
+  });
+  it('org owners can create brands (without RETURNING); other roles and other orgs cannot', async () => {
+    const id = crypto.randomUUID();
+    await asUser(A.userId, (tx) => tx`insert into core.brands (id, organization_id, name, slug) values (${id}, ${A.orgId}, 'Second brand', ${`second-${id.slice(0, 6)}`})`);
+    const [seen] = await asUser(A.userId, (tx) => tx`select core.brand_role(${id}) as role`);
+    expect(seen!.role).toBe('owner');
+    await expect(asUser(B.userId, (tx) => tx`insert into core.brands (organization_id, name, slug) values (${A.orgId}, 'Hijack', ${`hijack-${id.slice(0, 6)}`})`)).rejects.toThrow(/row-level security/);
+    const viewer = await addMember(A.orgId, 'viewer');
+    await expect(asUser(viewer, (tx) => tx`insert into core.brands (organization_id, name, slug) values (${A.orgId}, 'Viewer brand', ${`viewer-${id.slice(0, 6)}`})`)).rejects.toThrow(/row-level security/);
+  });
 });

@@ -12,9 +12,9 @@ export const metadata = { title: 'Overview' };
 export default async function Overview({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const staff = await requireBrand();
-  const r = dateRange(sp);
+  const r = dateRange(sp, staff.brand.timezone);
   const { data, couriers, demoCount, setup } = await asUser(staff.userId, async (tx) => ({
-    data: await dashboard(tx, { brandId: staff.brand.id, from: r.from, to: r.to, courier: sp.courier, city: sp.city, status: sp.status, includeDemo: sp.demo === '1' }),
+    data: await dashboard(tx, { brandId: staff.brand.id, tz: staff.brand.timezone, from: r.from, to: r.to, courier: sp.courier, city: sp.city, status: sp.status, includeDemo: sp.demo === '1' }),
     couriers: await courierOptions(tx, staff.brand.id),
     demoCount: Number((await tx`select count(*)::int n from track.shipments where brand_id = ${staff.brand.id} and is_demo`)[0]!.n),
     setup: (await tx`select (select count(*) from core.stores where brand_id = ${staff.brand.id} and status = 'verified')::int as stores`)[0]!,

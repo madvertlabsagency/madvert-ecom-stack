@@ -96,7 +96,7 @@ export async function recordEvent(tx: Tx, e: NewEvent): Promise<RecordResult> {
   await tx`
     update track.shipments set
       current_status = ${status},
-      current_status_at = ${e.occurredAt},
+      current_status_at = case when ${e.isCorrection ?? false} then ${e.occurredAt} else greatest(current_status_at, ${e.occurredAt}) end,
       provider_status = ${e.providerStatus ?? null},
       dispatched_at = case when ${isDispatch} and dispatched_at is null then ${e.occurredAt} else dispatched_at end,
       delivered_at = case when ${status} = 'delivered' then ${e.occurredAt} when ${e.isCorrection ?? false} then null else delivered_at end,

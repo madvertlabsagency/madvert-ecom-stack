@@ -127,8 +127,9 @@ describe('Shopify sync', () => {
       await tx`insert into core.background_jobs (brand_id, type, payload, idempotency_key) values (${T.brandId}, 'webhook.process', ${tx.json({ webhookEventId: w!.id } as never)}, ${`webhook:${w!.id}`})`;
       return w!.id as string;
     });
-    const res = await runJobs('test-worker', 10_000, 20);
-    expect(res.failed).toBe(0);
+    await runJobs('test-worker', 10_000, 20); // other test files share the queue, so check this job rather than totals
+    const [job] = await asSystem((tx) => tx`select status, attempts from core.background_jobs where idempotency_key = ${`webhook:${evId}`}`);
+    expect(job).toMatchObject({ status: 'succeeded', attempts: 1 });
     const [w] = await asSystem((tx) => tx`select status from core.webhook_events where id = ${evId}`);
     expect(w!.status).toBe('processed');
     expect(await asSystem((tx) => processWebhook(tx, evId))).toBe('already handled');

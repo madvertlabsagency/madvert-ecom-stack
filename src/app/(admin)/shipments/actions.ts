@@ -1,4 +1,5 @@
 'use server';
+import { zonedLocalToUtc } from '@/lib/utils';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -77,11 +78,15 @@ export async function addEvent(form: FormData) {
   const d = AddEvent.parse(Object.fromEntries(form));
   const isCorrection = d.correction === 'on';
   if (isCorrection && d.reason.length < 5) throw new Error('A correction needs a reason (it is recorded in the audit log).');
-  const when = new Date(`${d.occurred_at}:00+05:00`);
+  const when = zonedLocalToUtc(d.occurred_at, staff.brand.timezone, new Date());
   if (Number.isNaN(when.getTime()) || when.getTime() > Date.now() + 5 * 60_000) throw new Error('Event time must be a valid time, not in the future.');
-  await staffAction(staff.userId, staff.brand.id, 'operate', (tx) => recordEvent(tx, { brandId: staff.brand.id, shipmentId: d.shipment_id, source: 'manual', providerCode: 'manual',
-    canonicalStatus: isStatus(d.status) ? d.status : 'unknown', description: d.description || null, location: d.location || null, occurredAt: when,
-    isCorrection, correctionReason: isCorrection ? d.reason : null, actorUserId: staff.userId }));
+  await staffAction(staff.userId, staff.brand.id, 'operate', async (tx) => {
+    const r = await recordEvent(tx, { brandId: staff.brand.id, shipmentId: d.shipment_id, source: 'manual', providerCode: 'manual',
+      canonicalStatus: isStatus(d.status) ? d.status : 'unknown', description: d.description || null, location: d.location || null, occurredAt: when,
+      isCorrection, correctionReason: isCorrection ? d.reason : null, actorUserId: staff.userId });
+    if (!isCorrection) await audit(tx, { brandId: staff.brand.id, actorUserId: staff.userId, action: 'shipment.event_added', entityType: 'shipment', entityId: d.shipment_id, details: { status: d.status } });
+    return r;
+  });
   revalidatePath(`/shipments/${d.shipment_id}`);
 }
 

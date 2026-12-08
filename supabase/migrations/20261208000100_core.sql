@@ -270,7 +270,7 @@ $$;
 -- ---------------------------------------------------------------------------
 create or replace function core.current_user_id() returns uuid
 language sql stable
-as $$ select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid $$;
+as $$ select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid $$;
 
 create or replace function core.org_role(p_org uuid) returns text
 language sql stable security definer set search_path = core, pg_temp

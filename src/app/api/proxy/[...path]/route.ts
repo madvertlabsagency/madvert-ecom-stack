@@ -21,7 +21,10 @@ async function handle(req: Request, path: string[]) {
   if (!verifyProxySignature(url.searchParams, process.env.SHOPIFY_CLIENT_SECRET ?? '')) return fail(401, 'unauthorized');
   const shop = (url.searchParams.get('shop') ?? '').toLowerCase();
   const customerId = url.searchParams.get('logged_in_customer_id') || null;
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || 'unknown';
+  // Shopify's proxy does not reliably pass the shopper's IP (X-Shopify-Client-IP is sometimes missing and
+  // X-Forwarded-For can be Shopify's own address). Without a trustworthy IP the per-IP limit becomes a shared,
+  // higher ceiling and the per-order limit does the real work.
+  const ip = req.headers.get('x-shopify-client-ip')?.trim() || (req.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || null;
   const action = path.join('/');
 
   if (action === 'ping') return NextResponse.json({ ok: true }, { headers });

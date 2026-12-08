@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit",
     "test:db": "bash scripts/local-db.sh >/dev/null && vitest run tests/db",
-    "test:e2e": "playwright test --trace off",
+    "test:e2e": "bash scripts/e2e.sh",
     "db:local": "bash scripts/local-db.sh"
   },
   "dependencies": {
@@ -40,6 +40,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "liquidjs": "^10.31.0",
     "tailwindcss": "^4.3.5",
     "typescript": "5.9",
     "vitest": "^5.1.2"

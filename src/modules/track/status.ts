@@ -6,7 +6,10 @@
  *
  * Rules (deterministic, tested in tests/unit/status.test.ts):
  *  1. An event older than the shipment's current status time is stored in the history but never becomes
- *     current (out-of-order and late webhooks cannot regress a shipment).
+ *     current (out-of-order and late webhooks cannot regress a shipment). One exception: late-arriving
+ *     forward progress (a strictly later step in the normal flow, while neither side is an exception or
+ *     terminal) is applied, so a delayed "out for delivery" scan, or a staff entry timed to the minute, is not lost.
+ *     The current status time never moves backwards.
  *  2. A terminal status (delivered, returned_to_origin, cancelled, lost) only changes through a newer
  *     event whose move is allowed from that terminal state (e.g. delivered -> return_requested), or
  *     through a verified correction recorded in the audit log.
@@ -79,11 +82,13 @@ export type Decision = { apply: true } | { apply: false; reason: 'unknown_status
 export function decide(current: CurrentState, ev: IncomingEvent): Decision {
   if (ev.status === 'unknown') return { apply: false, reason: 'unknown_status' };
   if (ev.isCorrection) return { apply: true };
-  if (ev.at.getTime() < current.at.getTime()) return { apply: false, reason: 'older_than_current' };
-  if (ev.status === current.status) return { apply: false, reason: 'same' };
-
   const cur = STATUS_META[current.status];
   const next = STATUS_META[ev.status];
+  if (ev.at.getTime() < current.at.getTime()) {
+    const lateProgress = !cur.terminal && !cur.exception && !next.exception && !next.returnFlow && !next.terminal && next.rank > cur.rank && current.status !== 'unknown';
+    return lateProgress ? { apply: true } : { apply: false, reason: 'older_than_current' };
+  }
+  if (ev.status === current.status) return { apply: false, reason: 'same' };
 
   if (cur.terminal) {
     return (FROM_TERMINAL[current.status] ?? []).includes(ev.status) ? { apply: true } : { apply: false, reason: 'terminal' };
