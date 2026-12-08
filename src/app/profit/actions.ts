@@ -242,3 +242,47 @@ export async function saveFinanceSettings(f: F) {
     await audit(tx, { brandId: ctx.brandId, actorUserId: ctx.userId, action: 'profit.settings.updated', details: { fy, ai: f.get('ai') === 'on' } });
   });
 }
+
+// ---------------------------------------------------------------------------
+// Google Sheets
+// ---------------------------------------------------------------------------
+export async function connectSheetAction(f: F) {
+  const staff = await requireFinance();
+  const { depsFromEnv, verifySpreadsheet } = await import('@/modules/profit/sheets/google');
+  const raw = s(f, 'spreadsheet');
+  const id = /\/d\/([A-Za-z0-9_-]+)/.exec(raw)?.[1] ?? raw;
+  let msg: string;
+  try {
+    const deps = depsFromEnv();
+    if (!deps) throw new Error('Google service account is not configured on the server (GOOGLE_SERVICE_ACCOUNT_JSON). See GOOGLE_SHEETS_SETUP.md.');
+    const r = await staffAction(staff.userId, staff.brand.id, 'manage', async (tx) => {
+      const out = await verifySpreadsheet(tx, staff.brand.id, id, deps);
+      await audit(tx, { brandId: staff.brand.id, actorUserId: staff.userId, action: out.ok ? 'profit.sheets.connected' : 'profit.sheets.connect_failed', details: { id } });
+      return out;
+    });
+    if (!r.ok) throw new Error(r.error);
+    // Backfill: queue every posted or voided transaction so the new workbook starts complete.
+    await staffAction(staff.userId, staff.brand.id, 'manage', async (tx) => {
+      const { enqueueSheetRow } = await import('@/modules/profit/sheets/outbox');
+      const ids = await tx`select id from profit.transactions where brand_id = ${staff.brand.id} and status in ('posted', 'void') order by txn_date, created_at`;
+      for (const t of ids) await enqueueSheetRow(tx, staff.brand.id, t.id);
+    });
+    msg = `ok=${encodeURIComponent(`Connected to "${r.title}". Records will appear within a few minutes, or press Sync now.`)}`;
+  } catch (e) { msg = `err=${encodeURIComponent(friendly(e))}`; }
+  redirect(`/profit/integrations?${msg}#sheets`);
+}
+
+export async function syncSheetsNow() {
+  const staff = await requireFinance();
+  const { depsFromEnv, syncBrand } = await import('@/modules/profit/sheets/google');
+  let msg: string;
+  try {
+    const deps = depsFromEnv();
+    if (!deps) throw new Error('Google service account is not configured on the server.');
+    const r = await staffAction(staff.userId, staff.brand.id, 'finance', (tx) => syncBrand(tx, staff.brand.id, deps));
+    if (r.error) throw new Error(r.error);
+    msg = `ok=${encodeURIComponent(`${r.written} rows written to Google Sheets`)}`;
+  } catch (e) { msg = `err=${encodeURIComponent(friendly(e))}`; }
+  revalidatePath('/profit/integrations');
+  redirect(`/profit/integrations?${msg}#sheets`);
+}
