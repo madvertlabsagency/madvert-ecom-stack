@@ -13,7 +13,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit",
-    "test:db": "vitest run tests/db",
+    "test:db": "bash scripts/local-db.sh >/dev/null && vitest run tests/db",
     "test:e2e": "playwright test --trace off",
     "db:local": "bash scripts/local-db.sh"
   },
