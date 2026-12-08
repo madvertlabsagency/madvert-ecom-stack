@@ -1,4 +1,5 @@
 import { asUser } from '@/core/db';
+import { formatMinor } from '@/modules/profit/money';
 import { requireFinance } from '@/modules/profit/context';
 import { resolvePeriod } from '@/modules/profit/periods';
 import { productCostHistory, products } from '@/modules/profit/queries';
@@ -63,8 +64,8 @@ export default async function Products({ searchParams }: { searchParams: Promise
             <tbody>{prods.map((p) => (
               <tr key={p.id}><Td>{p.name}</Td><Td>{p.sku}</Td><Td>{p.kind}</Td><Td className="text-right"><Money v={p.price} cur={cur} /></Td>
                 <Td className="text-right">{p.unitCost === null ? <Badge tone="warn">Missing</Badge> : <Money v={p.unitCost} cur={cur} />}</Td><Td>{p.costFrom ?? '–'}</Td>
-                <Td className="text-xs text-muted">{Object.entries(p.components).map(([k, v]) => `${LABEL[k] ?? k} ${(v / 100).toLocaleString('en-PK')}`).join(', ')}</Td>
-                <Td className="text-xs text-muted">{history.filter((h) => h.productId === p.id).map((h) => `${h.from}: ${(h.unitCost / 100).toLocaleString('en-PK')}`).join(' · ')}</Td></tr>
+                <Td className="text-xs text-muted">{Object.entries(p.components).map(([k, v]) => `${LABEL[k] ?? k} ${formatMinor(v, cur)}`).join(', ')}</Td>
+                <Td className="text-xs text-muted">{history.filter((h) => h.productId === p.id).map((h) => `${h.from}: ${formatMinor(h.unitCost, cur)}`).join(' · ')}</Td></tr>
             ))}</tbody></Table>
         )}
       </Section>

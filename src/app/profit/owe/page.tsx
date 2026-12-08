@@ -1,4 +1,5 @@
 import { asUser } from '@/core/db';
+import { formatMinor } from '@/modules/profit/money';
 import { requireFinance, newKey } from '@/modules/profit/context';
 import { moneyAccounts, transactions } from '@/modules/profit/queries';
 import { vendorBalances } from '@/modules/profit/reports';
@@ -21,16 +22,16 @@ export default async function Owe({ searchParams }: { searchParams: Promise<Reco
 
   return (
     <>
-      <PageHeader title="Money We Owe" description={`Unpaid supplier bills: ${owing.length} vendors, total owed shown below. Paying a bill reduces what you owe; it is not a new expense.`} />
+      <PageHeader title="Money We Owe" description={`Unpaid supplier bills: ${owing.length} ${owing.length === 1 ? 'supplier' : 'suppliers'}, total owed shown below. Paying a bill reduces what you owe; it is not a new expense.`} />
       <Flash sp={sp} />
       <Section title="Pay Supplier" description="Applied to the oldest unpaid bills first, or to the one bill you choose. Paying more than is owed is kept as an advance with that supplier.">
         <form id="pay" action={paySupplierAction} className="grid gap-3 p-5 md:grid-cols-4">
           <input type="hidden" name="key" value={newKey()} />
           <Label>Date<Input type="date" name="date" defaultValue={staff.today} required /></Label>
-          <Label>Supplier<Select name="vendorId" defaultValue={sp.vendor ?? ''} required><option value="" disabled>Choose</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.outstanding ? ` (owed ${v.outstanding / 100})` : ''}</option>)}</Select></Label>
+          <Label>Supplier<Select name="vendorId" defaultValue={sp.vendor ?? ''} required><option value="" disabled>Choose</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.outstanding ? ` (owed ${formatMinor(v.outstanding, cur)})` : ''}</option>)}</Select></Label>
           <Label>Amount paid<Input name="amount" inputMode="decimal" required /></Label>
           <Label>Paid from<Select name="moneyAccountId"><AccountOptions accounts={accounts} /></Select></Label>
-          <Label hint="Optional: leave empty to pay oldest bills first">Specific bill<Select name="bill" defaultValue=""><option value="">Oldest first</option>{bills.map((b) => <option key={b.id} value={b.id}>{b.party}: {b.number} {b.reference ?? ''} ({b.outstanding / 100} {cur} unpaid{b.currency !== cur ? `, ${b.currency} bill` : ''})</option>)}</Select></Label>
+          <Label hint="Optional: leave empty to pay oldest bills first">Specific bill<Select name="bill" defaultValue=""><option value="">Oldest first</option>{bills.map((b) => <option key={b.id} value={b.id}>{b.party}: {b.number} {b.reference ?? ''} ({formatMinor(b.outstanding, cur)} unpaid{b.currency !== cur ? `, ${b.currency} bill` : ''})</option>)}</Select></Label>
           <label className="flex items-center gap-2 self-end pb-2 text-xs text-muted"><input type="checkbox" name="settleInFull" /> Foreign-currency bill: this payment settles it in full (difference is a currency gain or loss)</label>
           <Label>Bank fee<Input name="fee" inputMode="decimal" placeholder="0" /></Label>
           <Label>Payment reference<Input name="reference" /></Label>

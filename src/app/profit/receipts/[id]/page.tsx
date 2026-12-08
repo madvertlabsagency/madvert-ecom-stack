@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { formatMinor } from '@/modules/profit/money';
 import { asUser } from '@/core/db';
 import { requireFinance } from '@/modules/profit/context';
 import { categories, moneyAccounts, parties } from '@/modules/profit/queries';
@@ -35,7 +36,7 @@ export default async function ReviewReceipt({ params, searchParams }: { params: 
       {d.status === 'duplicate' && <Notice tone="warn">This exact file was uploaded before. <a className="underline" href={`/profit/receipts/${d.duplicate_of}`}>Open the first upload</a>.</Notice>}
       {d.extraction_error && <Notice tone="warn">Automatic reading failed: {d.extraction_error}. Enter the details below.</Notice>}
       {x && <Notice tone="info">Values below were read from the document and may be wrong. Fields marked “check” were uncertain. {x.notes ?? ''}</Notice>}
-      {dups.length > 0 && <Notice tone="bad"><strong>Possible duplicate.</strong> Already recorded: {dups.map((t) => <a key={t.id} className="mr-2 underline" href={`/profit/transactions/${t.id}`}>{t.number} ({t.date}, {t.party ?? 'no vendor'}, {(t.total / 100).toLocaleString('en-PK')})</a>)}</Notice>}
+      {dups.length > 0 && <Notice tone="bad"><strong>Possible duplicate.</strong> Already recorded: {dups.map((t) => <a key={t.id} className="mr-2 underline" href={`/profit/transactions/${t.id}`}>{t.number} ({t.date}, {t.party ?? 'no vendor'}, {formatMinor(t.total, cur)})</a>)}</Notice>}
       {x && x.line_items.length > 0 && (
         <Section title="Lines on the document"><ul className="p-5 text-sm">{x.line_items.map((l, i) => <li key={i}>{l.description} {l.quantity ? `× ${l.quantity}` : ''} {l.amount ?? ''}</li>)}</ul></Section>
       )}

@@ -1,4 +1,5 @@
 import { asUser } from '@/core/db';
+import { formatMinor } from '@/modules/profit/money';
 import { requireFinance, newKey } from '@/modules/profit/context';
 import { moneyAccounts, products, saleDetail, transactions } from '@/modules/profit/queries';
 import { Button, Empty, Input, Label, PageHeader, Select, Table, Td, Th } from '@/components/ui';
@@ -23,7 +24,7 @@ export default async function Returns({ searchParams }: { searchParams: Promise<
       <Flash sp={sp} />
       <Section title="Record a return, RTO, cancellation or refund" description="Choose the original sale first.">
         <form action="/profit/returns" className="flex flex-wrap items-end gap-2 border-b border-line p-5">
-          <Label>Sale<Select name="sale" defaultValue={sp.sale ?? ''}><option value="" disabled>Choose a sale</option>{recentSales.map((s) => <option key={s.id} value={s.id}>{s.number} · {s.date} · {s.party ?? 'Walk-in'} · {(s.total / 100).toLocaleString('en-PK')}{s.orderRef ? ` · ${s.orderRef}` : ''}</option>)}</Select></Label>
+          <Label>Sale<Select name="sale" defaultValue={sp.sale ?? ''}><option value="" disabled>Choose a sale</option>{recentSales.map((s) => <option key={s.id} value={s.id}>{s.number} · {s.date} · {s.party ?? 'Walk-in'} · {formatMinor(s.total, cur)}{s.orderRef ? ` · ${s.orderRef}` : ''}</option>)}</Select></Label>
           <Button variant="outline">Continue</Button>
         </form>
         {sale && (
@@ -39,7 +40,7 @@ export default async function Returns({ searchParams }: { searchParams: Promise<
                 <tbody>{sale.lines.map((l) => (
                   <tr key={l.id}><Td>{l.name}{l.unitCost === null && <span className="ml-1 text-xs text-warn">(cost missing)</span>}</Td><Td className="text-right">{l.quantity}</Td><Td className="text-right">{l.returned}</Td>
                     <Td><Input name={`qty:${l.id}`} inputMode="decimal" placeholder="0" className="w-24" /></Td>
-                    <Td><Input name={`refund:${l.id}`} inputMode="decimal" placeholder={`up to ${(l.amount / 100).toLocaleString('en-PK')}`} className="w-40" /></Td>
+                    <Td><Input name={`refund:${l.id}`} inputMode="decimal" placeholder={`up to ${formatMinor(l.amount, cur)}`} className="w-40" /></Td>
                     <Td><Select name={`cond:${l.id}`} className="w-40"><option value="resalable">Resalable (back to stock)</option><option value="damaged">Damaged</option><option value="expired">Expired</option><option value="lost">Lost</option></Select></Td></tr>
                 ))}</tbody></Table>
             </div>
