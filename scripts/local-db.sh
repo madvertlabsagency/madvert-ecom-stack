@@ -19,5 +19,5 @@ PSQL="psql -h 127.0.0.1 -p $PORT -U postgres -v ON_ERROR_STOP=1 -q"
 $PSQL -d postgres -c "drop database if exists madvert" -c "create database madvert"
 $PSQL -d madvert -f "$ROOT/scripts/supabase-compat.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -d madvert -f "$f"; done
-if [ "${WITH_DEMO:-0}" = "1" ]; then $PSQL -d madvert -f "$ROOT/supabase/seed/demo.sql"; fi
+# Demo data is loaded from the admin (Settings › Load demo data): rows are flagged is_demo and kept out of analytics.
 echo "DATABASE_URL=postgres://postgres@127.0.0.1:$PORT/madvert"

@@ -1,0 +1,41 @@
+# Madvert Track
+
+Multi-brand shipment tracking and logistics control for Shopify brands. Earthly Elementals is the first brand.
+
+- **Staff admin** (this Next.js app, private): shipments, exceptions, couriers, COD reconciliation, notifications,
+  automations, analytics, integrations, team, audit, health.
+- **Customer tracking** lives on the brand's own Shopify storefront (for Earthly Elementals:
+  `https://earthlyelementals.pk/tracking` → `/pages/tracking`, built in the `earthlyelementalstheme` repo). The
+  storefront calls this app only through the signed Shopify App Proxy (`/apps/track/*` → `/api/proxy/*`).
+  No separate customer site, subdomain or theme; no Madvert branding shown to customers.
+- **No AI dependency.** No Anthropic, OpenAI or agent APIs.
+
+Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn-style UI · Supabase (Postgres, Auth, RLS, Storage)
+· Postgres-backed durable job queue · Vercel (+ Vercel Cron) · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
+Resend · WhatsApp Cloud API · Vitest · Playwright.
+
+## Quick start (local)
+```bash
+npm install
+npm run test            # unit tests (no database)
+npm run test:db         # starts a local Postgres 16 with a Supabase compatibility shim, applies migrations, runs DB tests
+npm run test:e2e        # production build + browser tests against the real theme files (THEME_DIR=../earthlyelementalstheme)
+cp .env.example .env.local && npm run dev
+```
+
+## Docs
+| Doc | What's in it |
+|---|---|
+| [FEATURE_CHECKLIST.md](FEATURE_CHECKLIST.md) | Every requirement from both briefs with its real status |
+| [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) | What works today, what waits on credentials or docs |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, request paths |
+| [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | Tables, RLS model, statuses |
+| [docs/SHOPIFY_SETUP.md](docs/SHOPIFY_SETUP.md) | Dev Dashboard app, scopes, webhooks, App Proxy, /tracking redirect |
+| [docs/COURIER_INTEGRATION.md](docs/COURIER_INTEGRATION.md) | Adapter registry, generic webhook format, what each courier needs |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Supabase + Vercel + theme rollout, step by step |
+| [docs/AUTOMATIONS.md](docs/AUTOMATIONS.md) | The 12 rules, jobs, cron, emergency stop |
+| [docs/SECURITY.md](docs/SECURITY.md) | Threat model, secrets, tokens, RLS, rate limits |
+| [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Every HTTP route |
+| [docs/ANALYTICS.md](docs/ANALYTICS.md) | Metric definitions |
+| [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) | Go-live checklist |
+| [CLAUDE.md](CLAUDE.md) | Rules for anyone (human or AI) changing this code |

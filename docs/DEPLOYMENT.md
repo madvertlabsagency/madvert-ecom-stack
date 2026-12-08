@@ -1,0 +1,36 @@
+# Deployment
+
+## 1. Supabase
+1. Create a project (region close to Pakistan, e.g. Mumbai `ap-south-1`).
+2. Apply migrations: `supabase link` then `supabase db push` (or run the files in `supabase/migrations/` in order in
+   the SQL editor).
+3. Auth → enable Email (magic link or password) for staff. Disable public sign-ups if you prefer invites; access is
+   granted only through organization/brand membership anyway.
+4. Do **not** add `core` or `track` to the Data API exposed schemas.
+5. Settings → Database → copy the **transaction pooler** connection string (port 6543) for `DATABASE_URL`.
+
+## 2. Vercel
+1. Import `madvertlabsagency/madvert-ecom-stack`. Framework: Next.js.
+2. Environment variables (Production + Preview), from `.env.example`:
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `DATABASE_URL`, `MT_ENCRYPTION_KEY`
+   (`openssl rand -base64 32`, back it up: losing it makes stored secrets and links unreadable), `MT_APP_URL`,
+   `MT_ADMIN_HOSTS` (the admin hostname), `MT_BOOTSTRAP_ADMIN_EMAILS`, `CRON_SECRET` (≥24 chars),
+   `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET`; later `RESEND_API_KEY`, `WHATSAPP_ACCESS_TOKEN`,
+   `WHATSAPP_PHONE_NUMBER_ID`. Never set `SHOPIFY_API_BASE_OVERRIDE` in production.
+3. Deploy. `vercel.json` registers crons: `/api/jobs/run` every minute and `/api/cron/sweep` every 15 minutes
+   (per-minute crons need a Vercel Pro plan; on Hobby, use Supabase Cron + pg_net to call the same URLs with
+   `Authorization: Bearer $CRON_SECRET`).
+4. Optional custom admin domain (e.g. `track-admin.madvertlabs.com`); put it in `MT_ADMIN_HOSTS`.
+5. Check `GET /api/health` returns `{ "ok": true }`.
+
+## 3. First run
+Sign in with a bootstrap email → Brands: create organization, then brand "Earthly Elementals" (PKR, Asia/Karachi)
+→ fill tracking page URL and support contacts → follow the Setup wizard (13 steps).
+
+## 4. Shopify + theme
+Follow docs/SHOPIFY_SETUP.md. Theme changes go to an **unpublished** theme first; publish only after sign-off.
+
+## Rollback
+Admin: Settings → pause all automations (emergency stop) and keep messaging off. Theme: republish the previous
+theme (or remove the header/footer links in the editor). App: Vercel instant rollback. Database migrations are
+additive; no destructive migration is included.
