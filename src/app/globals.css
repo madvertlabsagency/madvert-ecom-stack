@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Madvert Labs admin palette. Customer pages never use this theme. */
+@theme {
+  --color-navy: #0A0F1C;
+  --color-navy-2: #111a2e;
+  --color-electric: #00B4FF;
+  --color-cyan: #00E5FF;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-surface: #ffffff;
+  --color-canvas: #f6f8fb;
+  --color-ok: #059669;
+  --color-warn: #d97706;
+  --color-bad: #dc2626;
+  --font-sans: "Manrope", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root { color-scheme: light; }
+.dark { color-scheme: dark; --color-surface: #0f1626; --color-canvas: #0A0F1C; --color-line: #1e293b; --color-ink: #e2e8f0; --color-muted: #94a3b8; }
+
+html, body { background: var(--color-canvas); color: var(--color-ink); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-electric); outline-offset: 2px; }
+table { font-variant-numeric: tabular-nums; }
