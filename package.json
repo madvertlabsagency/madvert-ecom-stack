@@ -2,7 +2,7 @@
   "name": "madvert-ecom-stack",
   "version": "0.1.0",
   "private": true,
-  "description": "Madvert Labs CommerceOS. First module: Madvert Track (shipment tracking and logistics intelligence).",
+  "description": "Madvert ERP: Madvert Track (logistics), Madvert Profit (finance) and Madvert Supply (supply chain) in one app.",
   "engines": {
     "node": ">=20.9"
   },

@@ -10,6 +10,19 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ['postgres'],
+  // Madvert ERP unified routes (docs/erp/MIGRATION_PLAN.md). Temporary redirects to where each department lives today,
+  // so the canonical routes can move later without breaking bookmarks. Existing /profit and Track routes are untouched.
+  async redirects() {
+    return [
+      { source: '/finance', destination: '/profit', permanent: false },
+      { source: '/finance/:path*', destination: '/profit/:path*', permanent: false },
+      { source: '/logistics', destination: '/', permanent: false },
+      { source: '/inventory', destination: '/supply/inventory', permanent: false },
+      { source: '/procurement', destination: '/supply/purchase-orders', permanent: false },
+      { source: '/warehouses', destination: '/supply/warehouses', permanent: false },
+      { source: '/manufacturing', destination: '/supply/production', permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

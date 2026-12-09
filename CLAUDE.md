@@ -37,3 +37,21 @@ Read docs/profit/ARCHITECTURE.md and ACCOUNTING_POLICIES.md first.
 15. **AI output is a suggestion**: schema-validated, reviewed by a person, never posted automatically.
 16. **Google Sheets is a mirror**: queue rows in the same transaction (`enqueueSheetRow`); never read the sheet back into the books.
 17. Fixture with hand-checked figures: `tests/db/profit.test.ts` (explained in FINANCIAL_CALCULATIONS.md). Keep it passing.
+
+## Madvert Supply (`/supply`, `supply` schema, `src/modules/supply`) and the ERP shell
+
+Read docs/supply/ARCHITECTURE.md, INVENTORY_RULES.md and docs/erp/DATA_OWNERSHIP.md first.
+
+18. **Stock changes only through `stock.ts`** (`openOp` + `move`/`shift`). `supply.movements` is immutable; never update
+    `supply.balances` directly. Quantities are exact decimals (`qty.ts`), never floats; forecasts may use floats.
+19. **Writes go through `supplyAction(userId, brandId, cap, fn, warehouseId?)`** with the right capability. Supply tables have
+    no write policies on purpose.
+20. **Supply never writes `profit.*`.** Money effects go through `supply.finance_requests` and Profit's own functions
+    (`recordBill`, `recordInventoryAdjustment`, `createParty`). Never mark a supplier paid from Supply.
+21. **Only a person releases stock from quality hold** (`decideInspection` requires a user). No AI or automation may approve
+    QC, release a batch, approve a PO or pay a supplier.
+22. **Demo data lives only in a brand flagged `is_demo`**; reset refuses other brands. Never invent certifications, lab
+    results or expiry dates for real brands.
+23. **New departments use `ErpShell`** and register in `src/components/erp/modules.ts` and docs/erp/MODULE_REGISTRY.md.
+    ERP aliases are temporary redirects in next.config.ts; don't break existing routes.
+24. Supply tests: `tests/unit/supply-math.test.ts`, `tests/db/supply.test.ts`, `tests/e2e/supply.spec.ts`.
