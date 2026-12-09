@@ -4,6 +4,7 @@
   "crons": [
     { "path": "/api/jobs/run", "schedule": "0 3 * * *" },
     { "path": "/api/cron/sweep", "schedule": "30 3 * * *" },
-    { "path": "/api/cron/profit-sheets", "schedule": "45 3 * * *" }
+    { "path": "/api/cron/profit-sheets", "schedule": "45 3 * * *" },
+    { "path": "/api/cron/growth", "schedule": "0 4 * * *" }
   ]
 }
