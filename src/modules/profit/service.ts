@@ -12,6 +12,7 @@ import { postEntry, reverseEntry } from './ledger';
 import {
   billLines, capitalLines, customerPaymentLines, openingLines, returnLines, saleLines, saleTotals, stockLossLines,
   supplierPaymentLines, transferLines, withdrawalLines, type BillLineIn, type OpeningIn, type SaleLineIn,
+  inventoryAdjustmentLines,
 } from './templates';
 import { enqueueSheetRow } from './sheets/outbox';
 
@@ -23,7 +24,7 @@ const minor = z.number().int().safe();
 const nonNegMinor = minor.nonnegative();
 const qty = z.string().regex(/^\d+(\.\d{1,3})?$/, 'Quantity must be a number').refine((q) => Number(q) > 0, 'Quantity must be more than zero');
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => v || null);
-const source = z.enum(['manual', 'shopify', 'track', 'meta', 'ai', 'csv', 'sheets', 'opening']).default('manual');
+const source = z.enum(['manual', 'shopify', 'track', 'meta', 'ai', 'csv', 'sheets', 'opening', 'supply']).default('manual');
 
 const PREFIX: Record<string, string> = {
   sale: 'S', expense: 'E', purchase: 'P', asset_purchase: 'A', supplier_payment: 'SP', customer_payment: 'CP', capital: 'C',
@@ -439,6 +440,45 @@ export async function recordStockLoss(tx: Tx, ctx: Ctx, input: z.input<typeof St
   }
   await postEntry(tx, { brandId: ctx.brandId, date: d.date, description: `Stock loss ${t.number}`, transactionId: t.id, lines: jl, createdBy: ctx.userId });
   return finish(tx, ctx, t, 'stock_loss.recorded', { total });
+}
+
+/**
+ * Inventory value adjustments that are not tied to a Profit product cost, used by Madvert Supply (supply.finance.v1):
+ * - write_off: materials (raw, packaging) damaged, expired, lost or wasted in production. Dr Write-offs, Cr Inventory.
+ * - capitalise: direct production costs first recorded as an expense (e.g. production labour) that become part of
+ *   finished stock. Dr Inventory, Cr the expense category's account.
+ * The caller supplies the value (Supply values materials at its own recorded purchase cost); Profit checks, posts and audits.
+ */
+export const InventoryAdjustmentSchema = z.object({
+  date, adjustment: z.enum(['write_off', 'capitalise']), amountMinor: minor.positive(),
+  categoryId: uuid.optional().nullable(), productId: uuid.optional().nullable(),
+  reason: z.string().trim().min(3, 'Give a reason').max(300),
+  idempotencyKey: optText(100), sourceSystem: source, sourceRef: optText(120),
+}).refine((d) => d.adjustment !== 'capitalise' || d.categoryId, { message: 'Choose the expense category the production cost was recorded in', path: ['categoryId'] });
+export async function recordInventoryAdjustment(tx: Tx, ctx: Ctx, input: z.input<typeof InventoryAdjustmentSchema>) {
+  const d = InventoryAdjustmentSchema.parse(input);
+  const dup = await existing(tx, ctx.brandId, d.idempotencyKey); if (dup) return dup;
+  if (d.sourceRef) {
+    const [r] = await tx`select id from profit.transactions where brand_id = ${ctx.brandId} and source_system = ${d.sourceSystem} and source_ref = ${d.sourceRef}`;
+    if (r) return r.id as string;
+  }
+  const { currency } = await settings(tx, ctx.brandId);
+  let counter: string | null = null;
+  if (d.adjustment === 'capitalise') {
+    const [c] = await tx`select account_id, treatment from profit.categories where id = ${d.categoryId!} and brand_id = ${ctx.brandId}`;
+    if (!c) throw new Error('Unknown category');
+    if (c.treatment !== 'expense') throw new Error('Only costs recorded as expenses can be moved into stock');
+    counter = c.account_id as string;
+  }
+  if (d.productId) {
+    const [p] = await tx`select 1 from profit.products where id = ${d.productId} and brand_id = ${ctx.brandId}`;
+    if (!p) throw new Error('Unknown product');
+  }
+  const jl = inventoryAdjustmentLines({ adjustment: d.adjustment, amountMinor: d.amountMinor, counterAccountId: counter, productId: d.productId ?? null, categoryId: d.categoryId ?? null });
+  const t = await insertTxn(tx, ctx, 'cost_adjustment', { txn_date: d.date, currency, total_minor: d.amountMinor, category_id: d.categoryId ?? null, idempotency_key: d.idempotencyKey,
+    source_system: d.sourceSystem, source_ref: d.sourceRef, cost_status: 'complete', notes: d.reason, details: { adjustment: d.adjustment } });
+  await postEntry(tx, { brandId: ctx.brandId, date: d.date, description: `${d.adjustment === 'write_off' ? 'Stock write-off' : 'Production cost moved to stock'} ${t.number}`, transactionId: t.id, lines: jl, createdBy: ctx.userId });
+  return finish(tx, ctx, t, `inventory_adjustment.${d.adjustment}`, { amount: d.amountMinor, source: d.sourceSystem });
 }
 
 // ---------------------------------------------------------------------------
