@@ -8,7 +8,11 @@ Multi-brand shipment tracking and logistics control for Shopify brands. Earthly 
   `https://earthlyelementals.pk/tracking` → `/pages/tracking`, built in the `earthlyelementalstheme` repo). The
   storefront calls this app only through the signed Shopify App Proxy (`/apps/track/*` → `/api/proxy/*`).
   No separate customer site, subdomain or theme; no Madvert branding shown to customers.
-- **No AI dependency.** No Anthropic, OpenAI or agent APIs.
+- **No AI in Madvert Track.** Madvert Profit (below) uses the Anthropic API only for optional receipt reading, off
+  unless a key and a per-brand budget are set.
+- **Madvert Profit** (`/profit`, same app, same login): founder-friendly finance on a double-entry ledger. Sales,
+  expenses, suppliers, product costs and profitability, returns, P&L, balance sheet, cash flow, PDF/Excel/CSV exports,
+  receipt inbox, Google Sheets sync. See [docs/profit/README.md](docs/profit/README.md).
 
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn-style UI · Supabase (Postgres, Auth, RLS, Storage)
 · Postgres-backed durable job queue · Vercel · Supabase Cron · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
@@ -38,4 +42,5 @@ cp .env.example .env.local && npm run dev
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Every HTTP route |
 | [docs/ANALYTICS.md](docs/ANALYTICS.md) | Metric definitions |
 | [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) | Go-live checklist |
+| [docs/profit/](docs/profit/README.md) | Madvert Profit: architecture, accounting policies, calculations, setup guides, feature checklist |
 | [CLAUDE.md](CLAUDE.md) | Rules for anyone (human or AI) changing this code |
