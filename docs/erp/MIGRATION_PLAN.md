@@ -4,7 +4,7 @@ Nothing here resets or rewrites live data. Each step is additive and reversible 
 
 ## Phase 1 — Finance into the shell
 - Done: shared shell (`ErpShell`), `/finance` alias to `/profit`, executive dashboard reading Profit figures.
-- In progress (Profit work stream): `/profit/layout.tsx` renders inside `ErpShell`.
+- Done: `/profit/layout.tsx` renders inside `ErpShell` (agreed with the Profit work stream).
 - Later, optional: move pages physically from `/profit/*` to `/finance/*` and flip the redirect direction.
 
 ## Phase 2 — Supply inside the ERP (this PR)

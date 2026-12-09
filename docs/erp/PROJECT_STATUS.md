@@ -3,7 +3,7 @@
 | Area | State |
 |---|---|
 | Shared login, brands, roles, audit, Shopify connection | Live (Track PR 1) |
-| ERP shell, brand switcher, department bar, quick actions | Built (Supply PR); used by Supply and Executive; Profit and Track adoption in their streams |
+| ERP shell, brand switcher, department bar, quick actions | Built (Supply PR); used by Supply, Finance (Profit) and Executive; Track admin adopts it in Phase 3 |
 | Executive Command Center `/dashboard` | Built: finance, supply and logistics figures, approval center, stock risks |
 | Unified route aliases | Built: `/finance`, `/logistics`, `/inventory`, `/procurement`, `/warehouses`, `/manufacturing` |
 | Logistics (Track) | Live, unchanged by this PR |

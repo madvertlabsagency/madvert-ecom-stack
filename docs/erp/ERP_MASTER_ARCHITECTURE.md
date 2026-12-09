@@ -32,8 +32,8 @@ permission model (`core.brand_members` roles plus department grants), one audit 
 
 `src/components/erp/shell.tsx` (`ErpShell`) gives every department the same frame: brand switcher, department bar
 (from `ERP_MODULES` in `src/components/erp/modules.ts`), a department sub-nav, quick actions, a search box (command
-palette entry point) and an optional banner (used for the demo warning). Supply and the Executive dashboard use it
-today. Profit's layout is being moved onto it by the Profit work stream; Track admin moves in Phase 3.
+palette entry point) and an optional banner (used for the demo warning). Supply, Finance (Profit) and the Executive dashboard use it
+today; Track admin moves in Phase 3.
 
 ## Executive dashboard
 
