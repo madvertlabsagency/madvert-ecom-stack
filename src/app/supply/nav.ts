@@ -51,9 +51,3 @@ export const QUICK_ACTIONS = [
   { label: 'Add Supplier', href: '/supply/suppliers#new' },
 ];
 
-/** Madvert ERP departments that exist today (see docs/erp/CONSOLIDATION_PLAN.md). */
-export const ERP_MODULES = [
-  { label: 'Supply chain', href: '/supply' },
-  { label: 'Finance', href: '/profit' },
-  { label: 'Logistics', href: '/' },
-];
