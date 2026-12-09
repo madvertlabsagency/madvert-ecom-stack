@@ -213,7 +213,7 @@ export async function productionStepAction(f: F) {
 // Finance requests
 // ---------------------------------------------------------------------------
 export async function sendToProfitAction(f: F) {
-  await run('finance', '/supply/finance', 'Sent to Madvert Profit as a bill awaiting approval there', (tx, c) => sendToProfit(tx, c, s(f, 'id')));
+  await run('finance', '/supply/finance', 'Sent to Madvert Profit', (tx, c) => sendToProfit(tx, c, s(f, 'id'), { categoryId: opt(f, 'categoryId'), alreadyInInventory: f.get('alreadyInInventory') === 'on' }));
 }
 export async function refreshFinanceAction() {
   await run('read', '/supply/finance', 'Statuses refreshed from Madvert Profit', async (tx, c) => refreshFinanceStatuses(tx, c.brandId));

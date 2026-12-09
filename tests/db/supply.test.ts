@@ -226,6 +226,13 @@ describe('first demonstration flow', () => {
     expect(j1.on_hand).toBe(j0.on_hand - 5);
     const [r] = await sys((tx) => tx`select amount_minor from supply.finance_requests where source_id = ${d!} and kind = 'write_off'`);
     expect(Number(r!.amount_minor)).toBe(5 * 9000);
+    const [req] = await sys((tx) => tx`select id from supply.finance_requests where source_id = ${d!} and kind = 'write_off'`);
+    const txn = await supplyAction(T.userId, T.brandId, 'finance', (tx) => sendToProfit(tx, ctx, req!.id));
+    const [pt] = await sys((tx) => tx`select kind, status, total_minor, source_system, source_ref from profit.transactions where id = ${txn}`);
+    expect(pt).toMatchObject({ kind: 'cost_adjustment', status: 'posted', source_system: 'supply', source_ref: req!.id });
+    expect(Number(pt!.total_minor)).toBe(45_000);
+    const [st] = await sys((tx) => tx`select status from supply.finance_requests where id = ${req!.id}`);
+    expect(st!.status).toBe('accepted');
   });
 
   it('never lets two reservations take the same last units', async () => {
