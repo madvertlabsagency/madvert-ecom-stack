@@ -89,7 +89,7 @@ export async function demandHistory(tx: Tx, brandId: string, today: string) {
 
 export interface PlanRow {
   item: ItemPipeline; daily: number; conservative: number; optimistic: number; sufficiency: string; forecastNote: string; demandSource: 'sales' | 'dependent' | 'mixed' | 'none';
-  leadDays: number; safetyStock: number; reorderPoint: number; position: number; coverDays: number | null; stockoutDate: string | null; nextArrival: Arrival | null;
+  leadDays: number; safetyStock: number; reorderPoint: number; position: number; coverDays: number | null; stockoutDate: string | null; nextArrival: (Arrival & { usable?: string }) | null;
   stockoutBeforeNextArrival: boolean; recommendQty: number; orderByDate: string | null; supplier: { id: string; name: string; moq: number | null; price: string | null } | null;
   status: 'stockout' | 'critical' | 'reorder' | 'watch' | 'ok' | 'excess' | 'no_data'; arrivals: Arrival[]; series: { day: string; stock: number; arriving: number }[]; trendPct: number | null;
 }
@@ -182,7 +182,7 @@ export async function dashboard(tx: Tx, brandId: string, today: string) {
     items, valueTotal: value(items), valueRaw: value(byKind(['raw_material', 'ingredient'])), valuePack: value(byKind(['packaging', 'consumable'])), valueFinished: value(byKind(['finished_good', 'sample'])),
     valueKnown: items.every((i) => i.value_known), po: { open: po!.open, committed: Number(po!.committed), awaitingApproval: po!.awaiting_approval, overdueDispatch: po!.overdue_dispatch },
     shipments: { open: sh!.n, delayed: sh!.delayed }, qcPending: qc!.n, production: { active: mo!.active, qc: mo!.qc }, transfersInTransit: tr!.n, damagePending: dm!.n, financePending: fr!.n,
-    expiring, byWarehouse: byWh.map((w) => ({ ...w, value: Number(w.value) })), spend: spend.map((s) => ({ month: s.month, total: Number(s.total) })),
+    expiring, byWarehouse: byWh.map((w) => ({ code: w.code as string, name: w.name as string, status: w.status as string, value: Number(w.value) })), spend: spend.map((s) => ({ month: s.month, total: Number(s.total) })),
   };
 }
 
