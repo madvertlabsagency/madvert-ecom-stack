@@ -9,7 +9,7 @@ Source of truth in code: `src/components/erp/modules.ts`.
 | finance | Finance (Madvert Profit) | `/profit` | `/finance` | `profit` | `src/modules/profit` | Live (PR 2) |
 | supply | Supply chain (Madvert Supply) | `/supply` | `/inventory` | `supply` | `src/modules/supply` | Live (PR 3), see docs/supply/FEATURE_CHECKLIST.md |
 | orders | Orders | — | — | — | — | Planned |
-| marketing | Growth / Marketing | — | — | — | — | Planned |
+| marketing | Growth / Marketing (Madvert Growth) | `/marketing` | `/growth` | `growth` | `src/modules/growth` | Live (PR 4), see docs/marketing/FEATURE_CHECKLIST.md |
 | research | Research | — | — | — | — | Planned |
 | customers | Engage / Customers | — | — | — | — | Planned |
 | intelligence | Intelligence | — | — | — | — | Planned |

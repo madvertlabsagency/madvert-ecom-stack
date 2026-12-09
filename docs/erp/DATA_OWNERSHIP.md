@@ -15,6 +15,10 @@ One owner per entity. "Reads" means a direct read inside the same database under
 | Purchase orders, shipments, GRNs, QC, transfers, counts, damage | Supply | `supply.*` | Profit receives bills/write-offs as requests |
 | BOMs, production orders, batches | Supply | `supply.boms`, `production_*` | Profit receives production cost as a request |
 | Payments to suppliers | Profit | `profit.*` | Supply never pays; it only shows status read back from Profit |
+| Ad accounts, campaigns, ads, daily ad insights | Growth | `growth.ad_accounts`, `campaigns`, `ads`, `insights_daily` | Executive reads; Profit keeps ad *invoices* (not double counted) |
+| Order channel/campaign attribution | Growth | `growth.order_attribution` (one row per Track order) | — |
+| Creatives, briefs, production, experiments, CRO, plans, research, knowledge, content | Growth | `growth.*` | — |
+| Marketing alerts and change proposals | Growth | `growth.alerts`, `growth.change_proposals` | — |
 
 ## Rules
 
@@ -23,3 +27,5 @@ One owner per entity. "Reads" means a direct read inside the same database under
 - Track's customer-facing data never enters Supply. Returns (RTO) will reach Supply as a request, not as a table copy.
 - No module keeps a duplicate supplier list or product list. Creating a supplier in Supply creates (or links) the
   Profit party in the same transaction.
+- Growth never writes to `track.*`, `profit.*` or `supply.*`; it reads them through `growth.commerce.v1`
+  (`src/modules/growth/commerce.ts`). Ad spend comes from the platforms; Profit's ad invoices are a reconciliation figure.

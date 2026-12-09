@@ -18,6 +18,8 @@ const config: NextConfig = {
       { source: '/finance/:path*', destination: '/profit/:path*', permanent: false },
       { source: '/logistics', destination: '/', permanent: false },
       { source: '/inventory', destination: '/supply/inventory', permanent: false },
+      { source: '/growth', destination: '/marketing', permanent: false },
+      { source: '/growth/:path*', destination: '/marketing/:path*', permanent: false },
       { source: '/procurement', destination: '/supply/purchase-orders', permanent: false },
       { source: '/warehouses', destination: '/supply/warehouses', permanent: false },
       { source: '/manufacturing', destination: '/supply/production', permanent: false },

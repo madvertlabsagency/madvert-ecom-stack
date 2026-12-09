@@ -5,14 +5,14 @@ a modular monolith, not separate apps. There is one login (Supabase Auth), one b
 permission model (`core.brand_members` roles plus department grants), one audit log (`core.audit_logs`) and one shell.
 
 ```
-                    ┌──────────────── ERP shell (src/components/erp) ────────────────┐
-  login ─► brand ─► │  Executive  │  Supply  │  Finance  │  Logistics  │  (planned)  │
-                    └─────┬───────┴────┬─────┴─────┬─────┴──────┬──────┴─────────────┘
-                          │            │           │            │
-                 src/modules/erp  src/modules/  src/modules/  src/modules/track
-                   (read only)      supply        profit
-                          │            │           │            │
-                  Postgres schemas:  supply      profit        track        (all share core.*)
+                    ┌──────────────────── ERP shell (src/components/erp) ─────────────────────┐
+  login ─► brand ─► │  Executive  │  Supply  │  Finance  │  Logistics  │  Marketing  │ (planned) │
+                    └─────┬───────┴────┬─────┴─────┬─────┴──────┬──────┴──────┬──────┴───────────┘
+                          │            │           │            │             │
+                 src/modules/erp  src/modules/  src/modules/  src/modules/  src/modules/growth
+                   (read only)      supply        profit        track       (reads the other three)
+                          │            │           │            │             │
+                  Postgres schemas:  supply      profit        track         growth   (all share core.*)
 ```
 
 ## Principles
@@ -22,7 +22,7 @@ permission model (`core.brand_members` roles plus department grants), one audit 
 2. **Modules talk through contracts** (INTEGRATION_CONTRACTS.md): a typed function call inside one transaction, or an
    outbox row the owner processes. No module writes another module's tables directly.
 3. **Same safety rules everywhere**: RLS on every table, staff writes through permission-checked server actions
-   (`staffAction` / `supplyAction`), `asSystem()` only for webhooks and jobs, secrets only server-side.
+   (`staffAction` / `supplyAction` / `growthAction`), `asSystem()` only for webhooks and jobs, secrets only server-side.
 4. **Brand isolation**: every row carries `brand_id`; RLS checks membership. The brand selector in the shell sets the
    `mt_brand` cookie, and every page re-checks membership on the server.
 5. **Demo data is a separate brand** flagged `core.brands.is_demo`. It never touches live Shopify inventory or the real
@@ -32,7 +32,7 @@ permission model (`core.brand_members` roles plus department grants), one audit 
 
 `src/components/erp/shell.tsx` (`ErpShell`) gives every department the same frame: brand switcher, department bar
 (from `ERP_MODULES` in `src/components/erp/modules.ts`), a department sub-nav, quick actions, a search box (command
-palette entry point) and an optional banner (used for the demo warning). Supply, Finance (Profit) and the Executive dashboard use it
+palette entry point) and an optional banner (used for the demo warning). Supply, Finance (Profit), Marketing (Growth) and the Executive dashboard use it
 today; Track admin moves in Phase 3.
 
 ## Executive dashboard

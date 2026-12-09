@@ -37,6 +37,8 @@ test.describe.serial('Madvert Profit end to end', () => {
     await page.getByPlaceholder('Earthly Elementals').fill(`Profit Demo ${RUN}`);
     await page.getByPlaceholder('earthly-elementals').fill(`pd-${RUN}`);
     await page.getByRole('button', { name: 'Create brand and set up books' }).click();
+    // Wait for the new brand's page: an earlier brand without opening balances shows the same form.
+    await ok(page);
     await expect(page.getByRole('button', { name: 'Save opening balances' })).toBeVisible();
     await page.getByLabel('Main bank account').fill('500000');
     await page.getByLabel('Cash in hand').fill('20000');
