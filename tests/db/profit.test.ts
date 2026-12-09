@@ -202,3 +202,37 @@ describe('Madvert Profit: access control', () => {
     await expect(asUser(fin, (tx) => tx`insert into profit.parties (brand_id, kind, name) values (${T.brandId}, 'vendor', 'X')`)).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('Inventory adjustments from Madvert Supply (supply.finance.v1)', () => {
+  it('writes off materials and capitalises production cost, idempotently, and voids cleanly', async () => {
+    const U = await makeTenant('Supply Adjustments');
+    const c = { brandId: U.brandId, userId: U.userId };
+    await sys(async (tx) => {
+      await initializeBrandFinance(tx, U.brandId, 'PKR');
+      const acct = Object.fromEntries((await tx`select system_key, id from profit.accounts where brand_id = ${U.brandId} and system_key is not null`).map((r) => [r.system_key, r.id]));
+      const cat = Object.fromEntries((await tx`select key, id from profit.categories where brand_id = ${U.brandId}`).map((r) => [r.key, r.id]));
+      await svc.recordBill(tx, c, { date: '2026-12-01', lines: [{ categoryId: cat.raw_materials!, amountMinor: R(50_000) }], paymentStatus: 'paid', moneyAccountId: acct.bank });
+      const labourCat = (await tx`select id from profit.categories where brand_id = ${U.brandId} and treatment = 'expense' and account_id = ${acct.salaries!} limit 1`)[0]!.id as string;
+      await svc.recordBill(tx, c, { date: '2026-12-02', lines: [{ categoryId: labourCat, amountMinor: R(8_000) }], paymentStatus: 'paid', moneyAccountId: acct.bank });
+
+      const w = { date: '2026-12-03', adjustment: 'write_off' as const, amountMinor: R(2_500), reason: 'Moringa batch failed QC', sourceSystem: 'supply' as const, sourceRef: 'req-1' };
+      const w1 = await svc.recordInventoryAdjustment(tx, c, w);
+      expect(await svc.recordInventoryAdjustment(tx, c, w)).toBe(w1); // replayed request is not posted twice
+      const cap = await svc.recordInventoryAdjustment(tx, c, { date: '2026-12-04', adjustment: 'capitalise', amountMinor: R(8_000), categoryId: labourCat, reason: 'Batch B-1 labour', sourceSystem: 'supply', sourceRef: 'req-2' });
+      await expect(svc.recordInventoryAdjustment(tx, c, { date: '2026-12-04', adjustment: 'capitalise', amountMinor: R(1), categoryId: cat.raw_materials!, reason: 'wrong' })).rejects.toThrow(/expenses/);
+
+      let b = await balanceSheet(tx, U.brandId, '2026-12-31');
+      expect(b.balanced).toBe(true);
+      expect(b.assets.find((g) => g.group === 'inventory')!.total).toBe(R(50_000 - 2_500 + 8_000));
+      let p = await profitAndLoss(tx, U.brandId, '2026-12-01', '2026-12-31');
+      expect(p.netProfit).toBe(R(-2_500)); // labour moved into stock; only the write-off hits profit
+
+      await svc.voidTransaction(tx, c, cap, 'Wrong batch', '2026-12-05');
+      b = await balanceSheet(tx, U.brandId, '2026-12-31');
+      expect(b.assets.find((g) => g.group === 'inventory')!.total).toBe(R(47_500));
+      p = await profitAndLoss(tx, U.brandId, '2026-12-01', '2026-12-31');
+      expect(p.netProfit).toBe(R(-10_500));
+      expect((await tx`select source_system from profit.transactions where id = ${w1}`)[0]!.source_system).toBe('supply');
+    });
+  });
+});

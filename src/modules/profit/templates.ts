@@ -227,5 +227,14 @@ export function stockLossLines(items: { productId: string; costMinor: number }[]
   return finalize(out);
 }
 
+/** Write-off: Dr Write-offs / Cr Inventory. Capitalise: Dr Inventory / Cr the expense account the cost was booked in. */
+export function inventoryAdjustmentLines(a: { adjustment: 'write_off' | 'capitalise'; amountMinor: number; counterAccountId: string | null; productId?: string | null; categoryId?: string | null }): JLine[] {
+  const amt = nonNeg(a.amountMinor, 'amount');
+  const extra = { productId: a.productId ?? null, categoryId: a.categoryId ?? null };
+  if (a.adjustment === 'write_off') return finalize([dr(K('write_offs'), amt, extra), cr(K('inventory'), amt, extra)]);
+  if (!a.counterAccountId) throw new Error('Capitalising needs the expense account the cost was recorded in');
+  return finalize([dr(K('inventory'), amt, extra), cr({ id: a.counterAccountId }, amt, extra)]);
+}
+
 /** A reversal is the mirror image of the original entry. */
 export const reverseLines = (lines: JLine[]): JLine[] => finalize(lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })));

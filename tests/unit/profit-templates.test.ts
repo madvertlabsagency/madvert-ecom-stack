@@ -94,3 +94,15 @@ describe('posting templates', () => {
     expect(() => finalize([{ account: { key: 'a' }, debit: 1.5, credit: 0 }, { account: { key: 'b' }, debit: 0, credit: 1.5 }])).toThrow(/whole number/);
   });
 });
+
+describe('inventoryAdjustmentLines', () => {
+  it('balances a write-off and a capitalisation, and needs a counter account to capitalise', async () => {
+    const { inventoryAdjustmentLines } = await import('@/modules/profit/templates');
+    const w = inventoryAdjustmentLines({ adjustment: 'write_off', amountMinor: 250_000, counterAccountId: null });
+    expect(w.reduce((s, l) => s + l.debit - l.credit, 0)).toBe(0);
+    expect(w.find((l) => l.debit)!.account).toEqual({ key: 'write_offs' });
+    const c = inventoryAdjustmentLines({ adjustment: 'capitalise', amountMinor: 800_000, counterAccountId: '00000000-0000-4000-8000-000000000001' });
+    expect(c.find((l) => l.debit)!.account).toEqual({ key: 'inventory' });
+    expect(() => inventoryAdjustmentLines({ adjustment: 'capitalise', amountMinor: 1, counterAccountId: null })).toThrow();
+  });
+});

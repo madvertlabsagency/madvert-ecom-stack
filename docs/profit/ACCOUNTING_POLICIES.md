@@ -25,6 +25,8 @@ accountant should review them before they are used for tax filings.
 | Transfer Money | Between bank, cash and wallets. No profit effect |
 | Return / RTO | Refund is a deduction from sales; the product cost is reversed. A resalable item goes back to stock; a damaged or lost item is written off as a loss |
 | Stock loss | Written off at the current product cost |
+| Material write-off from Madvert Supply (raw or packaging wasted, failed QC, expired) | Loss (write-offs), reducing stock at the value Supply recorded |
+| Production cost moved to stock (Madvert Supply) | A direct production cost first recorded as an expense (e.g. production labour) is reclassified into stock, so it reaches profit through cost of goods sold when the product sells |
 | Overpaying a supplier | Kept as an advance with that supplier (an asset), applied to their next bill |
 
 ## Product cost

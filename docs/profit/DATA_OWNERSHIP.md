@@ -11,6 +11,7 @@ One authoritative place for each kind of data. Everything else reads from it or 
 | Orders, refunds, payouts | Shopify | Profit will import them (Phase 3); manual sales carry the Shopify order number so an import cannot double count |
 | Shipments, courier charges, RTO, COD settlements | Madvert Track (one courier integration) | Profit will receive them through the Track contract; it never calls couriers itself |
 | Ad spend | Meta Ads Manager | Profit will import daily spend read-only (Phase 4); invoices recorded manually meanwhile |
+| Purchase orders, goods received, warehouses, production | Madvert Supply | Supply sends finance requests (contract supply.finance.v1): goods-received become Profit bills awaiting approval (`source_system='supply'`); write-offs and production cost use `recordInventoryAdjustment`. Suppliers are `profit.parties`, linked 1:1 from Supply |
 | Google Sheets workbook | A mirror, never a source | Edits in the sheet do not change the books |
 
 ## Finance OS
