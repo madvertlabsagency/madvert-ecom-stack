@@ -91,3 +91,36 @@ export async function createManualAccount(tx: Tx, ctx: { brandId: string; userId
   await audit(tx, { brandId: ctx.brandId, actorUserId: ctx.userId, action: 'growth.account.manual_created', entityType: 'ad_account', entityId: a!.id });
   return a!.id as string;
 }
+
+/**
+ * Order attribution import (e.g. a Shopify orders export with UTM / landing-page columns, or a sheet the team keeps).
+ * Columns: order_number, utm_source, utm_medium, utm_campaign, utm_content (optional), discount_code (optional).
+ * Matches Track orders by order number; maps utm_campaign to a campaign by its UTM name, external id or name.
+ * Re-importing updates the same order (one attribution per order), so platform claims are never double counted.
+ */
+export async function importAttributionCsv(tx: Tx, ctx: { brandId: string; userId: string | null }, text: string) {
+  const parsed = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ''), { header: true, skipEmptyLines: true, transformHeader: (h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_') });
+  if (!(parsed.meta.fields ?? []).includes('order_number')) throw new Error('Missing column: order_number');
+  const camps = await tx`select id, channel, lower(coalesce(utm_campaign, '')) as utm, lower(external_id) as ext, lower(name) as name from growth.campaigns where brand_id = ${ctx.brandId}`;
+  const res = { matched: 0, unmatched: 0, errors: [] as { line: number; message: string }[] };
+  for (const [i, r] of parsed.data.entries()) {
+    const num = (r.order_number ?? '').trim();
+    if (!num) continue;
+    const [o] = await tx`select id from track.orders where brand_id = ${ctx.brandId} and not is_demo and order_number_normalized = lower(regexp_replace(${num}, '[^A-Za-z0-9]', '', 'g'))`;
+    if (!o) { res.unmatched++; continue; }
+    const src = (r.utm_source ?? '').toLowerCase(), med = (r.utm_medium ?? '').toLowerCase(), uc = (r.utm_campaign ?? '').toLowerCase().trim();
+    if ([uc, r.utm_content, r.discount_code].some((v) => v && containsPii(v))) { res.errors.push({ line: i + 2, message: 'Personal data in UTM fields: row skipped' }); continue; }
+    const camp = uc ? camps.find((c) => c.utm === uc || c.ext === uc || c.name === uc) : undefined;
+    const channel = camp ? camp.channel === 'other' ? 'unknown' : camp.channel
+      : /facebook|instagram|^fb|^ig|meta/.test(src) ? (/(cpc|paid|ads?)/.test(med) ? 'meta' : 'organic_social')
+      : /google/.test(src) ? (/(cpc|paid|ppc)/.test(med) ? 'google_ads' : 'organic_search')
+      : /tiktok/.test(src) ? 'tiktok' : /email|klaviyo|newsletter/.test(src + med) ? 'email' : /influenc|creator/.test(src + med) ? 'influencer' : src ? 'referral' : r.discount_code ? 'influencer' : 'direct';
+    await tx`insert into growth.order_attribution (order_id, brand_id, channel, campaign_id, utm_source, utm_medium, utm_campaign, utm_content, discount_code, method)
+      values (${o.id}, ${ctx.brandId}, ${channel}, ${camp?.id ?? null}, ${src || null}, ${med || null}, ${uc || null}, ${r.utm_content || null}, ${r.discount_code || null}, ${uc ? 'utm' : r.discount_code ? 'discount_code' : 'utm'})
+      on conflict (order_id) do update set channel = excluded.channel, campaign_id = excluded.campaign_id, utm_source = excluded.utm_source, utm_medium = excluded.utm_medium, utm_campaign = excluded.utm_campaign,
+        utm_content = excluded.utm_content, discount_code = excluded.discount_code, method = excluded.method`;
+    res.matched++;
+  }
+  await audit(tx, { brandId: ctx.brandId, actorUserId: ctx.userId, action: 'growth.attribution.imported', details: res as never });
+  return res;
+}

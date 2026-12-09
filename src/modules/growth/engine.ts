@@ -4,6 +4,7 @@
  * metrics.ts; AI only ever explains these results.
  */
 import type { Tx } from '@/core/db';
+import { formatMinor } from '@/modules/profit/money';
 import { replenishmentPlan, type PlanRow } from '@/modules/supply/insight';
 import { costModel, expectedDeliveryRate, loadOrders } from './commerce';
 import {
@@ -375,7 +376,7 @@ export async function readinessFor(tx: Tx, brandId: string, today: string, opts:
     available: st ? st.item.available : null, dailyUnitsAtScale: dailyUnits, nextArrivalDays: st?.nextArrival ? daysBetween(today, st.nextArrival.date) : null, incoming, leadDays: st?.leadDays ?? null, productionCapacityPerDay: null,
     workingCapital: pf.money, cashNeedAtScale: sim?.cashNeed ?? null, outstandingCod: outstandingCod || pf.codReceivable, deliveryRate: sum.deliveryRate, rtoRate: sum.rtoRate,
     newCreativesLast14: N(cr!.n), dataReliability: reliability,
-  });
+  }, (m) => formatMinor(Math.round(m), String(s.currency ?? 'PKR').trim()));
   return { ...res, sku, scale: opts.scale, cpa, beCpa, paidOrders, spend30: ad.spend, contributionAfterAds, stock: st, sim, workingCapital: pf.money, outstandingCod, rtoRate: sum.rtoRate, deliveryRate: sum.deliveryRate, unit: u };
 }
 

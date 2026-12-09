@@ -393,13 +393,13 @@ export interface ReadinessInputs {
 }
 export interface Check { key: string; label: string; state: 'pass' | 'warn' | 'fail' | 'unknown'; detail: string }
 /** Deterministic, documented rules (docs/marketing/MARKETING_METRICS.md#scaling-readiness). Evaluated in this order. */
-export function scalingReadiness(x: ReadinessInputs): { status: Readiness; checks: Check[]; coverDays: number | null } {
+export function scalingReadiness(x: ReadinessInputs, money: (minor: number) => string = (m) => (m / 100).toFixed(0)): { status: Readiness; checks: Check[]; coverDays: number | null } {
   const checks: Check[] = [];
   const add = (key: string, label: string, state: Check['state'], detail: string) => checks.push({ key, label, state, detail });
   const coverDays = x.available !== null && x.dailyUnitsAtScale ? x.available / x.dailyUnitsAtScale : null;
   const enough = x.conversions >= x.minConversions * 2 && x.dataDays >= 14;
   add('data', 'Enough history', enough ? 'pass' : 'fail', `${x.conversions} conversions over ${x.dataDays} days (need ${x.minConversions * 2} and 14 days).`);
-  add('profit', 'Current profitability', x.contributionAfterAds === null ? 'unknown' : x.contributionAfterAds > 0 ? 'pass' : 'fail', x.contributionAfterAds === null ? 'Contribution unknown (costs missing).' : `Contribution after advertising: ${x.contributionAfterAds}.`);
+  add('profit', 'Current profitability', x.contributionAfterAds === null ? 'unknown' : x.contributionAfterAds > 0 ? 'pass' : 'fail', x.contributionAfterAds === null ? 'Contribution unknown (costs missing).' : `Contribution after advertising: ${money(x.contributionAfterAds)}.`);
   add('margin', 'Contribution margin', x.contributionMargin === null ? 'unknown' : x.contributionMargin >= 0.15 ? 'pass' : x.contributionMargin > 0 ? 'warn' : 'fail', x.contributionMargin === null ? 'Unknown.' : `${Math.round(x.contributionMargin * 100)}% of net revenue.`);
   const cpaRatio = x.cpa !== null && x.breakEvenCpa ? x.cpa / x.breakEvenCpa : null;
   add('cpa', 'CPA vs break-even CPA', cpaRatio === null ? 'unknown' : cpaRatio <= 0.7 ? 'pass' : cpaRatio < 1 ? 'warn' : 'fail', cpaRatio === null ? 'Unknown.' : `CPA is ${Math.round(cpaRatio * 100)}% of break-even.`);
@@ -409,8 +409,8 @@ export function scalingReadiness(x: ReadinessInputs): { status: Readiness; check
   add('capacity', 'Manufacturing capacity', x.productionCapacityPerDay === null ? 'unknown' : x.dailyUnitsAtScale !== null && x.productionCapacityPerDay < x.dailyUnitsAtScale ? 'warn' : 'pass', x.productionCapacityPerDay === null ? 'Not recorded.' : `${x.productionCapacityPerDay} units/day.`);
   add('lead', 'Replenishment lead time', x.leadDays === null ? 'unknown' : 'pass', x.leadDays === null ? 'Unknown.' : `${x.leadDays} days.`);
   const cashShort = x.workingCapital !== null && x.cashNeedAtScale !== null && x.cashNeedAtScale > x.workingCapital;
-  add('cash', 'Working capital', x.workingCapital === null || x.cashNeedAtScale === null ? 'unknown' : cashShort ? 'fail' : x.cashNeedAtScale > x.workingCapital * 0.7 ? 'warn' : 'pass', x.workingCapital === null ? 'Money balances unknown.' : `Need ${x.cashNeedAtScale} vs available ${x.workingCapital}.`);
-  add('cod', 'Outstanding COD', x.outstandingCod === null ? 'unknown' : 'pass', x.outstandingCod === null ? 'Unknown.' : `${x.outstandingCod} awaiting settlement (not counted as available cash).`);
+  add('cash', 'Working capital', x.workingCapital === null || x.cashNeedAtScale === null ? 'unknown' : cashShort ? 'fail' : x.cashNeedAtScale > x.workingCapital * 0.7 ? 'warn' : 'pass', x.workingCapital === null ? 'Money balances unknown.' : `Need ${money(x.cashNeedAtScale ?? 0)} vs available ${money(x.workingCapital)}.`);
+  add('cod', 'Outstanding COD', x.outstandingCod === null ? 'unknown' : 'pass', x.outstandingCod === null ? 'Unknown.' : `${money(x.outstandingCod)} awaiting settlement (not counted as available cash).`);
   add('delivery', 'Delivery success rate', x.deliveryRate === null ? 'unknown' : x.deliveryRate >= 0.8 ? 'pass' : x.deliveryRate >= 0.7 ? 'warn' : 'fail', x.deliveryRate === null ? 'Unknown.' : `${Math.round(x.deliveryRate * 100)}% delivered.`);
   add('rto', 'RTO rate', x.rtoRate === null ? 'unknown' : x.rtoRate <= 0.2 ? 'pass' : x.rtoRate <= 0.3 ? 'warn' : 'fail', x.rtoRate === null ? 'Unknown.' : `${Math.round(x.rtoRate * 100)}% returned.`);
   add('creative', 'Creative testing capacity', x.newCreativesLast14 >= 3 ? 'pass' : x.newCreativesLast14 >= 1 ? 'warn' : 'fail', `${x.newCreativesLast14} new creatives launched in 14 days.`);

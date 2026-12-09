@@ -64,8 +64,8 @@ export const COMPLIANCE_ITEMS: [string, string][] = [
   ['platform_policy', 'Meets Meta/Google/TikTok advertising policies for supplements'],
   ['creator_consent', 'Creator consent and usage rights cover paid use for the planned period'],
 ];
-const FORMATS = ['static', 'video', 'ugc_video', 'demo_video', 'photo', 'motion', 'carousel', 'educational', 'testimonial', 'lifestyle', 'landing_asset'] as const;
-const STAGES = ['unaware', 'problem_aware', 'solution_aware', 'product_aware', 'most_aware'] as const;
+export const FORMATS = ['static', 'video', 'ugc_video', 'demo_video', 'photo', 'motion', 'carousel', 'educational', 'testimonial', 'lifestyle', 'landing_asset'] as const;
+export const STAGES = ['unaware', 'problem_aware', 'solution_aware', 'product_aware', 'most_aware'] as const;
 export const CreativeSchema = z.object({
   name: req(200), format: z.enum(FORMATS), productSku: sku, durationS: z.union([z.literal('').transform(() => null), z.coerce.number().int().min(0).max(3600)]).nullable().optional(),
   aspectRatio: opt(10), language: z.enum(['en', 'ur', 'roman_ur', 'ar', 'other']).default('en'), targetAudience: opt(200), awarenessStage: z.union([z.literal('').transform(() => null), z.enum(STAGES)]).nullable().optional(),

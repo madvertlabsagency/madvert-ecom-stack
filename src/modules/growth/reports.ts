@@ -6,7 +6,7 @@ import type { Tx } from '@/core/db';
 import type { ReportDoc, Row } from '@/modules/profit/report-docs';
 import { formatMinor } from '@/modules/profit/money';
 import { addDaysIso, comparisonWindows, pctChange } from './metrics';
-import { CLASS_LABEL, campaignIntelligence, commandCenter, creativeFatigue, creativePerformance, growthHealth, readinessFor, type PeriodSummary, type Range } from './engine';
+import { CLASS_LABEL, campaignIntelligence, commandCenter, creativeFatigue, creativePerformance, growthHealth, type PeriodSummary, type Range } from './engine';
 import { openAlerts } from './alerts';
 
 export const GROWTH_REPORTS = {
@@ -131,6 +131,5 @@ export async function dailyBriefing(tx: Tx, brandId: string, today: string, curr
   const intel = await campaignIntelligence(tx, brandId, { from: addDaysIso(today, -29), to: today }, today);
   const alerts = await openAlerts(tx, brandId);
   const health = await growthHealth(tx, brandId, today);
-  const shj = await readinessFor(tx, brandId, today, { sku: null, scale: 1.5 });
-  return { yesterday: cc.cur, weekBefore: before, lines: briefingLines(cc.cur, null, intel, alerts.map((a) => ({ severity: a.severity as string, title: a.title as string })), currency), alerts, health, readiness: shj, intel };
+  return { yesterday: cc.cur, weekBefore: before, lines: briefingLines(cc.cur, null, intel, alerts.map((a) => ({ severity: a.severity as string, title: a.title as string })), currency), alerts, health, intel };
 }
