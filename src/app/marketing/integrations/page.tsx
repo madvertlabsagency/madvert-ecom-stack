@@ -12,7 +12,7 @@ const PLANNED: { name: string; status: string; needs: string; doc: string }[] = 
   { name: 'Google Search Console', status: 'awaiting_credentials', needs: 'Verified property URL and access for the service account (Restricted user).', doc: 'docs/marketing/SEARCH_CONSOLE_SETUP.md' },
   { name: 'TikTok Ads', status: 'awaiting_credentials', needs: 'TikTok Marketing API app, advertiser ID and access token. CSV import works today.', doc: 'docs/marketing/INTEGRATION_CONTRACTS.md' },
   { name: 'Email provider (Klaviyo / Omnisend / Shopify Messaging)', status: 'awaiting_credentials', needs: 'Which provider you use, and a read-only API key.', doc: 'docs/marketing/INTEGRATION_CONTRACTS.md' },
-  { name: 'Meta Ads MCP (optional)', status: 'planned', needs: 'Meta’s hosted MCP server lets Claude Desktop read your ads directly; Madvert does not need it. See the setup note.', doc: 'docs/marketing/META_MCP_SETUP.md' },
+  { name: 'Meta Ads MCP (optional)', status: 'planned', needs: 'Meta’s official Ads MCP server lets an AI client such as Claude Desktop read your ads directly; Madvert does not need it. See the setup note.', doc: 'docs/marketing/META_MCP_SETUP.md' },
 ];
 export default async function Integrations({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

@@ -134,6 +134,9 @@ export async function seedGrowthDemo(tx: Tx, ctx: Ctx) {
   }
   const CRI: Record<string, string> = {};
   const adOf: Record<string, { adId: string; creative: CR }[]> = {};
+  // Demo creatives carry fixed codes; move the counter past them so creatives added later get the next free code.
+  await tx`insert into growth.counters (brand_id, key, next_value) values (${B}, 'creative', ${Math.max(...CREATIVES.map((c) => Number(c[0].slice(3)))) + 1})
+    on conflict (brand_id, key) do update set next_value = greatest(growth.counters.next_value, excluded.next_value)`;
   for (const c of CREATIVES) {
     const camp = CAMPAIGNS.find((x) => x.key === c[15]);
     const published = c[15] ? addDaysIso(T, c[0] === 'CR-0022' ? -3 : Math.max(camp!.start, -120)) : null;

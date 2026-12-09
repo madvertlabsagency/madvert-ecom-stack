@@ -28,7 +28,7 @@ export default async function Funnel({ searchParams }: { searchParams: Promise<R
       <PageHeader title="Website funnel" description="Store sessions to purchases. Shopify and GA4 are shown separately and never merged: GA4 usually records fewer purchases (consent banners, ad blockers)." actions={<PeriodTabs path="/marketing/funnel" current={period.key} />} />
       <Flash sp={sp} />
       <MoneyNotice show={hide} />
-      {!all && <Notice tone="warn">No funnel data. Connect Shopify analytics or GA4 (see <a className="underline" href="/marketing/integrations">Integrations</a>); until then conversion figures are not available.</Notice>}
+      {!all && <Notice tone="warn">No funnel data. GA4 is not connected yet (see <a className="underline" href="/marketing/integrations">Integrations</a>); until then conversion figures are not available.</Notice>}
       {all && <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3"><Section title="Funnel (store)" description={worst ? `Biggest drop: ${worst.label.toLowerCase()} (${Math.round((worst.dropOff ?? 0) * 100)}% lost from the step before).` : undefined}>
           <div className="p-4"><FunnelBars steps={steps.map((s) => ({ label: s.label, value: s.count }))} /></div>

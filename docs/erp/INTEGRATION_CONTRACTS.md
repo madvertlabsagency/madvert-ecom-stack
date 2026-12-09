@@ -26,6 +26,12 @@ shows it as off.
 When Track marks a parcel returned (RTO) and it is received at a warehouse, Track will call a Supply function that
 records a return to `quality_hold` for inspection. Not built; no data flows today.
 
+## `growth.commerce.v1` — Track, Profit, Supply → Growth (built, read-only)
+
+Growth reads orders, deliveries, RTO and COD from Track, product costs, ad invoices and money balances from Profit,
+and stock, incoming and lead times from Supply. Nothing is copied or written back. Details:
+docs/marketing/INTEGRATION_CONTRACTS.md.
+
 ## ERP shell contract (built)
 
 `<ErpShell staff module title tagline nav quick search banner>`; `module` must be a key in `ERP_MODULES`.

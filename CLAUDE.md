@@ -55,3 +55,20 @@ Read docs/supply/ARCHITECTURE.md, INVENTORY_RULES.md and docs/erp/DATA_OWNERSHIP
 23. **New departments use `ErpShell`** and register in `src/components/erp/modules.ts` and docs/erp/MODULE_REGISTRY.md.
     ERP aliases are temporary redirects in next.config.ts; don't break existing routes.
 24. Supply tests: `tests/unit/supply-math.test.ts`, `tests/db/supply.test.ts`, `tests/e2e/supply.spec.ts`.
+
+## Madvert Growth (`/marketing`, `growth` schema, `src/modules/growth`)
+
+Read docs/marketing/MARKETING_ARCHITECTURE.md, MARKETING_METRICS.md and ATTRIBUTION_RULES.md first.
+
+25. **Never mix the ROAS views.** Platform ROAS, MER, delivered ROAS, contribution after ads and cash stay separate.
+    Shopify/Track is the source of truth for orders; Profit's ad invoices are reconciliation only (never added to spend).
+26. **Growth never writes `track.*`, `profit.*` or `supply.*`**; it reads them through `commerce.ts`. Writes go through
+    `growthAction(userId, brandId, cap, fn)`; growth tables have no write policies. Money is shown only with `finance`.
+27. **No automatic spend, publishing or storefront change.** Ad-platform changes are proposals approved by a person,
+    capped by `max_daily_budget_minor`, blocked by the emergency stop. `live_writes_enabled` stays false.
+28. **An ad account is `connected` only after an authenticated API call succeeds.** Adapters are read-only and built
+    from official docs; tokens stay encrypted in `core.integration_secrets` and travel only in headers.
+29. **Compliance**: no medical, therapeutic or guaranteed claims and no invented testimonials (Earthly Elementals).
+    Creative approval needs every compliance item. No personal data in UTMs, URLs or ad names (`containsPii`).
+30. **AI is optional and read-only**: typed tools over the engine, never invents metrics, falls back to rules.
+31. Growth tests: `tests/unit/growth-metrics.test.ts`, `tests/db/growth.test.ts`, `tests/e2e/growth.spec.ts`.
