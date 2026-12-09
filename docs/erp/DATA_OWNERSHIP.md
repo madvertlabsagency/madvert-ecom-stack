@@ -1,0 +1,25 @@
+# Data ownership
+
+One owner per entity. "Reads" means a direct read inside the same database under RLS; "requests" means a contract call.
+
+| Entity | Owner | Table(s) | Other modules |
+|---|---|---|---|
+| Users, organizations, brands, roles | Core | `core.*` | everyone reads |
+| Shopify connection and tokens | Core | `core.stores`, `core.integration_connections`, `core.integration_secrets` | Track uses it; Supply sync (not built) will reuse it |
+| Customer orders and shipments, couriers, COD settlement | Track | `track.*` | Executive reads COD/exceptions |
+| Chart of accounts, journal, bills, payments, P&L | Profit | `profit.*` | Supply requests via `supply.finance.v1` |
+| Financial identity of a supplier (vendor/party) | Profit | `profit.parties` | Supply links its supplier profile 1:1 (`supply.suppliers.profit_party_id`, unique) |
+| Product financial record and cost history | Profit | `profit.products`, cost tables | Supply items link by `profit_product_id` |
+| Procurement profile of a supplier (lead time, MOQ, scores, prices) | Supply | `supply.suppliers`, `supplier_items`, `supplier_prices` | — |
+| Physical stock (quantities by warehouse, bucket, lot) | Supply | `supply.movements`, `supply.balances`, `supply.lots` | Executive reads |
+| Purchase orders, shipments, GRNs, QC, transfers, counts, damage | Supply | `supply.*` | Profit receives bills/write-offs as requests |
+| BOMs, production orders, batches | Supply | `supply.boms`, `production_*` | Profit receives production cost as a request |
+| Payments to suppliers | Profit | `profit.*` | Supply never pays; it only shows status read back from Profit |
+
+## Rules
+
+- Supply never inserts into `profit.*`. It calls Profit's own service functions (`recordBill`, `recordInventoryAdjustment`,
+  `createParty`) which enforce Profit's rules (balanced entries, locked periods, approval states).
+- Track's customer-facing data never enters Supply. Returns (RTO) will reach Supply as a request, not as a table copy.
+- No module keeps a duplicate supplier list or product list. Creating a supplier in Supply creates (or links) the
+  Profit party in the same transaction.

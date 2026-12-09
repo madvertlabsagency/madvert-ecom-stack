@@ -13,6 +13,11 @@ Multi-brand shipment tracking and logistics control for Shopify brands. Earthly 
 - **Madvert Profit** (`/profit`, same app, same login): founder-friendly finance on a double-entry ledger. Sales,
   expenses, suppliers, product costs and profitability, returns, P&L, balance sheet, cash flow, PDF/Excel/CSV exports,
   receipt inbox, Google Sheets sync. See [docs/profit/README.md](docs/profit/README.md).
+- **Madvert Supply** (`/supply`, same app): inventory by warehouse/bucket/lot on an immutable stock ledger, suppliers,
+  purchase orders, dispatch and receiving, quality control, transfers, counts, damage and expiry, BOMs and production,
+  forecasting, replenishment and a what-if simulator, finance requests to Profit. See [docs/supply/README.md](docs/supply/README.md).
+- **Madvert ERP shell**: one login and brand selector across departments, executive dashboard at `/dashboard`, unified
+  aliases (`/finance`, `/logistics`, `/inventory`, …). See [docs/erp/ERP_MASTER_ARCHITECTURE.md](docs/erp/ERP_MASTER_ARCHITECTURE.md).
 
 Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn-style UI · Supabase (Postgres, Auth, RLS, Storage)
 · Postgres-backed durable job queue · Vercel · Supabase Cron · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
@@ -43,4 +48,6 @@ cp .env.example .env.local && npm run dev
 | [docs/ANALYTICS.md](docs/ANALYTICS.md) | Metric definitions |
 | [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) | Go-live checklist |
 | [docs/profit/](docs/profit/README.md) | Madvert Profit: architecture, accounting policies, calculations, setup guides, feature checklist |
+| [docs/supply/](docs/supply/README.md) | Madvert Supply: rules, calculations, workflows, honest feature checklist |
+| [docs/erp/](docs/erp/ERP_MASTER_ARCHITECTURE.md) | Madvert ERP: module registry, data ownership, contracts, migration plan, status |
 | [CLAUDE.md](CLAUDE.md) | Rules for anyone (human or AI) changing this code |
