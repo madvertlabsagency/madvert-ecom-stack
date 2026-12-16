@@ -19,6 +19,12 @@ Nothing here resets or rewrites live data. Each step is additive and reversible 
 - Track's admin pages adopt `ErpShell` (Track work stream). `/logistics` already redirects to Track's dashboard.
 - Customer tracking page stays on the Shopify storefront.
 
+## Engage (Customers) — PR 5
+- New `engage` schema, migration `20261215000600_engage.sql`, purely additive. Research uses its own schema and a
+  different migration id; neither touches the other's tables.
+- Existing brands get Engage only when an owner/admin presses "Set up Engage". Customers are created from Track's
+  imported orders by "Sync from orders"; nothing is changed in Track.
+
 ## Deploying a phase
 1. Apply new migrations (`supabase db push` or the SQL editor) — additive only.
 2. Deploy the app. 3. Check `/api/health`, `/dashboard`, and each department's own page. 4. Rollback = redeploy the
