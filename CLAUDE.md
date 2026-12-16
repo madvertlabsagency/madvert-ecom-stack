@@ -72,3 +72,20 @@ Read docs/marketing/MARKETING_ARCHITECTURE.md, MARKETING_METRICS.md and ATTRIBUT
     Creative approval needs every compliance item. No personal data in UTMs, URLs or ad names (`containsPii`).
 30. **AI is optional and read-only**: typed tools over the engine, never invents metrics, falls back to rules.
 31. Growth tests: `tests/unit/growth-metrics.test.ts`, `tests/db/growth.test.ts`, `tests/e2e/growth.spec.ts`.
+
+## Madvert Engage (`/customers`, `engage` schema, `src/modules/engage`)
+
+Read docs/engage/ENGAGE_ARCHITECTURE.md, CUSTOMER_DATA_OWNERSHIP.md and CONSENT_AND_MESSAGING.md first.
+
+32. **Engage owns customers, not orders.** Orders stay in Track and are linked (`engage.order_links`), read through
+    `commerce.ts`. Engage never writes `track.*`, `profit.*`, `supply.*` or `growth.*`.
+33. **Writes go through `engageAction(userId, brandId, cap, fn)`**; engage tables have no write policies. Contact details
+    need the `contact` capability and viewing them is audited.
+34. **Identity uses deterministic keys only** (Shopify id, email hash, phone hash); never names. Conflicts become merge
+    candidates for a person; never merge automatically.
+35. **Consent**: append-only ledger with evidence; suppression always wins; marketing audiences only include `granted`.
+    `messaging_enabled` stays false until a provider, templates and a live test are verified.
+36. **Support**: safety/health/legal/fraud wording escalates; no medical advice or safety reassurance; refunds and
+    replacements are person-approved decisions, money is booked in Profit. No health information stored or inferred.
+37. **Exports and lists are pseudonymous**: no email, phone or address. Demo data only in `is_demo` brands.
+38. Engage tests: `tests/unit/engage-metrics.test.ts`, `tests/db/engage.test.ts`, `tests/e2e/engage.spec.ts`.

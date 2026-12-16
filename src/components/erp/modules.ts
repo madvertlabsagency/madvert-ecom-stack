@@ -12,6 +12,6 @@ export const ERP_MODULES: ErpModule[] = [
   { key: 'orders', label: 'Orders', href: '/dashboard#orders', status: 'planned' },
   { key: 'marketing', label: 'Marketing', href: '/marketing', alias: '/growth', status: 'live', schema: 'growth' },
   { key: 'research', label: 'Research', href: '/dashboard#roadmap', status: 'planned' },
-  { key: 'customers', label: 'Customers', href: '/dashboard#roadmap', status: 'planned' },
+  { key: 'customers', label: 'Customers', href: '/customers', status: 'live', schema: 'engage' },
   { key: 'intelligence', label: 'Intelligence', href: '/dashboard#roadmap', status: 'planned' },
 ];

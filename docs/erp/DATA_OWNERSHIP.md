@@ -19,6 +19,10 @@ One owner per entity. "Reads" means a direct read inside the same database under
 | Order channel/campaign attribution | Growth | `growth.order_attribution` (one row per Track order) | — |
 | Creatives, briefs, production, experiments, CRO, plans, research, knowledge, content | Growth | `growth.*` | — |
 | Marketing alerts and change proposals | Growth | `growth.alerts`, `growth.change_proposals` | — |
+| Customer record, identities, contact details, notes | Engage | `engage.customers`, `identities`, `customer_contacts`, `customer_notes` | Track keeps its own order contact fields; Engage links orders via `engage.order_links` |
+| Marketing consent and suppression | Engage | `engage.consent_events`, `engage.suppressions` | Messaging modules (future) must check them |
+| Segments, customer stats, duplicate reviews | Engage | `engage.segments`, `customer_stats`, `merge_candidates` | — |
+| Support tickets | Engage | `engage.tickets`, `ticket_messages` | Refund/replacement decisions only; Profit books money |
 
 ## Rules
 
@@ -29,3 +33,6 @@ One owner per entity. "Reads" means a direct read inside the same database under
   Profit party in the same transaction.
 - Growth never writes to `track.*`, `profit.*` or `supply.*`; it reads them through `growth.commerce.v1`
   (`src/modules/growth/commerce.ts`). Ad spend comes from the platforms; Profit's ad invoices are a reconciliation figure.
+- Engage never writes to `track.*`, `profit.*`, `supply.*` or `growth.*`; it reads Track orders through
+  `engage.commerce.v1` (`src/modules/engage/commerce.ts`) and CAC through Growth's `commandCenter`. Details:
+  docs/engage/CUSTOMER_DATA_OWNERSHIP.md.

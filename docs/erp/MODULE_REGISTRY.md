@@ -11,7 +11,7 @@ Source of truth in code: `src/components/erp/modules.ts`.
 | orders | Orders | — | — | — | — | Planned |
 | marketing | Growth / Marketing (Madvert Growth) | `/marketing` | `/growth` | `growth` | `src/modules/growth` | Live (PR 4), see docs/marketing/FEATURE_CHECKLIST.md |
 | research | Research | — | — | — | — | Planned |
-| customers | Engage / Customers | — | — | — | — | Planned |
+| customers | Customers (Madvert Engage) | `/customers` | — | `engage` | `src/modules/engage` | Live Phase 1 (PR 5), see docs/engage/FEATURE_CHECKLIST.md |
 | intelligence | Intelligence | — | — | — | — | Planned |
 
 Shared platform (`core` schema, `src/lib`, `src/modules/core`): organizations, brands, memberships, invitations,

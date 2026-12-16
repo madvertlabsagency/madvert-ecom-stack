@@ -3,6 +3,7 @@ import { asSystem } from '@/core/db';
 import { enqueue } from '@/core/jobs';
 import { verifyWebhook } from '@/modules/track/shopify/hmac';
 import { runJobs } from '@/modules/track/jobs';
+import { handleShopifyPrivacy } from '@/modules/engage/operations';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,9 +26,14 @@ export async function POST(req: Request) {
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: 'invalid json' }, { status: 400 }); }
 
-  // Mandatory privacy webhooks: we hold no customer data beyond orders, which the retention job clears.
+  // Mandatory privacy webhooks. Track's order data is cleared by its retention job; Madvert Engage records the request
+  // and, for customers/redact, erases the matching customer records (idempotent: a repeat finds nothing left to erase).
   if (topic.startsWith('customers/') || topic === 'shop/redact') {
-    await asSystem((tx) => tx`insert into core.audit_logs (actor_kind, action, details) values ('webhook', ${`privacy.${topic}`}, ${tx.json({ shop } as never)})`);
+    await asSystem(async (tx) => {
+      await tx`insert into core.audit_logs (actor_kind, action, details) values ('webhook', ${`privacy.${topic}`}, ${tx.json({ shop } as never)})`;
+      const [store] = await tx`select brand_id from core.stores where shop_domain = ${shop}`;
+      if (store && (topic === 'customers/redact' || topic === 'customers/data_request')) await handleShopifyPrivacy(tx, store.brand_id, topic, payload as Record<string, unknown>);
+    });
     return NextResponse.json({ ok: true });
   }
 

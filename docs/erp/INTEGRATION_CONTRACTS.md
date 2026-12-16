@@ -32,6 +32,21 @@ Growth reads orders, deliveries, RTO and COD from Track, product costs, ad invoi
 and stock, incoming and lead times from Supply. Nothing is copied or written back. Details:
 docs/marketing/INTEGRATION_CONTRACTS.md.
 
+## `engage.commerce.v1` — Track, Profit, Growth → Engage (built, read-only)
+
+`loadOrders(tx, brandId, customerIds?)` returns per order: id, number, customer id, placed date, total (minor units),
+currency, cancelled, RTO, delivered date, refund (0 until Track stores amounts) and SKUs (Shopify variant id mapped through
+`profit.products`). Sources: `engage.order_links` + `track.orders`, latest `track.shipments`, `track.order_items`.
+Demo brands read `engage.demo_orders` instead. CAC comes from `growth` `commandCenter()` (Growth's own definition).
+Nothing is written back.
+
+## Shopify privacy webhooks → Engage (built; shared-file change)
+
+`src/app/api/webhooks/shopify/route.ts` keeps Track's handling and additionally calls
+`handleShopifyPrivacy(brandId, topic, payload)` for `customers/redact` (erase matching Engage customers, keep hashed
+suppressions) and `customers/data_request` (recorded in `engage.privacy_requests` for a person). Coordinate any other
+change to this route with the Track work stream.
+
 ## ERP shell contract (built)
 
 `<ErpShell staff module title tagline nav quick search banner>`; `module` must be a key in `ERP_MODULES`.
