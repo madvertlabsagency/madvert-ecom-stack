@@ -214,8 +214,9 @@ export async function runTask(withTx: <T>(fn: (tx: Tx) => Promise<T>) => Promise
 }
 
 /** Worker entry: runs queued tasks oldest first within the time slice. */
-export async function runQueuedTasks(withTx: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>, deps: AgentDeps | null, sliceMs = 240_000) {
-  const queued = await withTx((tx) => tx`select id, provider from research.tasks where status in ('queued', 'running') and (locked_until is null or locked_until < now()) order by created_at limit 5`);
+export async function runQueuedTasks(withTx: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>, deps: AgentDeps | null, sliceMs = 240_000, brandId: string | null = null) {
+  const queued = await withTx((tx) => tx`select id, provider from research.tasks where status in ('queued', 'running') and (locked_until is null or locked_until < now())
+    and (${brandId}::uuid is null or brand_id = ${brandId}::uuid) order by created_at limit 5`);
   const out: Record<string, string> = {};
   const end = Date.now() + sliceMs;
   for (const q of queued) {

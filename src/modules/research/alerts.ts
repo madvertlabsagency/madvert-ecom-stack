@@ -90,3 +90,8 @@ export async function runAlerts(tx: Tx, brandId: string, today: string) {
   await tx`update research.schedules set last_run_at = now(), last_result = ${`${found.length} alert(s)`} where brand_id = ${brandId} and job = 'alerts'`;
   return found.length;
 }
+
+const CADENCE_DAYS = { daily: 1, weekly: 7, monthly: 28 } as const;
+/** A scheduled job is due when its cadence is on and it has not run within the cadence (an hour of slack for cron jitter). */
+export const isDue = (cadence: string, last: Date | null, now = Date.now()) =>
+  cadence in CADENCE_DAYS && (!last || now - last.getTime() >= CADENCE_DAYS[cadence as keyof typeof CADENCE_DAYS] * 864e5 - 36e5);

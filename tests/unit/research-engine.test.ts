@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { COMPONENTS, PROFILES, evidenceBand, explainScore, marginBand, resolveWeights, scoreMarket, scoreOpportunity, supplierBand, type ComponentKey } from '@/modules/research/scoring';
 import { deriveScenario, feasibility, type FeasibilityInputs } from '@/modules/research/feasibility';
 import { claimFlags, domainOf, likelyDuplicates, maskPii, nameKey, safeUrl, similarity, tagThemes, themeFrequency } from '@/modules/research/text';
+import { isDue } from '@/modules/research/alerts';
 
 const all = (v: number) => Object.fromEntries(COMPONENTS.map((c) => [c.key, v])) as Record<ComponentKey, number>;
 const W = resolveWeights('dtc_wellness');
@@ -121,5 +122,17 @@ describe('research text rules', () => {
   it('flags health claims', () => {
     expect(claimFlags('Boosts testosterone and cures fatigue, guaranteed')).toEqual(expect.arrayContaining(['testosterone', 'cures', 'guaranteed']));
     expect(claimFlags('Sourced from Chitral, lab tested for heavy metals')).toEqual([]);
+  });
+});
+
+describe('research schedules', () => {
+  const now = Date.parse('2026-12-16T04:15:00Z');
+  it('runs a job that never ran, respects cadence with an hour of slack, and never runs an off job', () => {
+    expect(isDue('daily', null, now)).toBe(true);
+    expect(isDue('daily', new Date('2026-12-15T04:30:00Z'), now)).toBe(true);   // 23h45m ago: within slack
+    expect(isDue('daily', new Date('2026-12-16T01:00:00Z'), now)).toBe(false);
+    expect(isDue('weekly', new Date('2026-12-12T04:15:00Z'), now)).toBe(false);
+    expect(isDue('weekly', new Date('2026-12-09T04:15:00Z'), now)).toBe(true);
+    expect(isDue('off', null, now)).toBe(false);
   });
 });
