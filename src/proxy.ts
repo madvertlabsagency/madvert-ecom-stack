@@ -12,6 +12,11 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const host = (req.headers.get('host') ?? '').split(':')[0]!.toLowerCase();
   const adminHosts = (process.env.MT_ADMIN_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  // Lean mode has no admin app or database: only the App Proxy and health endpoints exist.
+  if (process.env.MT_MODE === 'lean') {
+    if (pathname === '/') return new NextResponse('Tracking service is running.', { status: 200, headers: { 'Content-Type': 'text/plain', 'X-Robots-Tag': 'noindex' } }); // Shopify app URL
+    return pathname.startsWith('/api/proxy') || pathname === '/api/health' ? NextResponse.next() : new NextResponse('Not found', { status: 404 });
+  }
   const isPublicPath = PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   if (adminHosts.length && !adminHosts.includes(host) && !pathname.startsWith('/api/')) {
     return new NextResponse('Not found', { status: 404 });

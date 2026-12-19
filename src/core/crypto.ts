@@ -62,3 +62,26 @@ export function maskPhone(p: string | null | undefined): string | null {
   const d = digits(p);
   return d.length > 4 ? `***${d.slice(-4)}` : '***';
 }
+
+/**
+ * Compact AES-256-GCM box for URL tokens: base64url(iv | tag | ciphertext), only [A-Za-z0-9_-].
+ * Used by lean mode for secure tracking links that need no database row.
+ */
+export function sealCompact(plain: string): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key(), iv);
+  const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64url');
+}
+
+export function openCompact(token: string): string | null {
+  try {
+    const b = Buffer.from(token, 'base64url');
+    if (b.length < 29) return null;
+    const d = createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12));
+    d.setAuthTag(b.subarray(12, 28));
+    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}

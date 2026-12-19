@@ -34,6 +34,7 @@ Abbreviations: FE frontend · BE backend · DB database · Ext external dependen
 | A18 | Write branded URL back to Shopify fulfillments without duplicate notifications | A | 🔌 | Shopify connections: test + toggle | `writeBackTrackingUrl`, `notifyCustomer:false`, echo ignored | stores.writeback_* | write fulfillment scope approval | rule 4 | D (mock Shopify) | Blocked: scope approval |
 | A19 | No Anthropic/OpenAI/AI-agent dependency | A, M | ✅ | – | – | – | – | – | package.json | Yes |
 | A20 | Regression tests before release | A | ✅ | – | – | – | – | – | 31 U, 32 D, 8 E | Yes |
+| A22 | Lean mode: branded tracking live from Shopify with Vercel only (no database), for courier apps that write to Shopify (Insta World) | A | ✅ | same theme page | `lean/*`, App Proxy route | none | Shopify app client ID/secret | – | U (10), E (2) | After setup |
 | A21 | Report routes, files, deployment, credentials, test results | A, M | ✅ | – | – | – | – | – | – | docs + PRs |
 
 ## B. Platform, tenancy, admin (master prompt)

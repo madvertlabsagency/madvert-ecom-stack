@@ -14,11 +14,17 @@ Stack: Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn-style UI �
 · Postgres-backed durable job queue · Vercel · Supabase Cron · Shopify GraphQL Admin API 2026-10 · Zod · Recharts ·
 Resend · WhatsApp Cloud API · Vitest · Playwright.
 
+## Two ways to run
+- **Lean** (`MT_MODE=lean`, Vercel only): the storefront tracking page reads orders live from Shopify. No database,
+  no admin. Setup: [docs/LEAN_SETUP.md](docs/LEAN_SETUP.md). This is what Earthly Elementals goes live with first.
+- **Full** (Supabase + Vercel): adds the admin dashboard, automations, notifications and COD. Setup: docs/DEPLOYMENT.md.
+
 ## Quick start (local)
 ```bash
 npm install
 npm run test            # unit tests (no database)
 npm run test:db         # starts a local Postgres 16 with a Supabase compatibility shim, applies migrations, runs DB tests
+npm run test:e2e:lean   # lean mode in a browser against the real theme files
 npm run test:e2e        # production build + browser tests against the real theme files (THEME_DIR=../earthlyelementalstheme)
 cp .env.example .env.local && npm run dev
 ```

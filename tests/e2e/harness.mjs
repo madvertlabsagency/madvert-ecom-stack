@@ -75,6 +75,18 @@ export function sessionCookieValue() {
     user: { id: E2E_USER.id, aud: 'authenticated', role: 'authenticated', email: E2E_USER.email } })).toString('base64url');
 }
 
+const hoursAgo = (h) => new Date(Date.now() - h * 3600_000).toISOString();
+const LEAN_ORDER = () => ({
+  id: 'gid://shopify/Order/5550001', name: '#1042', createdAt: hoursAgo(72), cancelledAt: null, email: 'sana@example.com', phone: null,
+  customer: { id: 'gid://shopify/Customer/77', firstName: 'Sana' }, shippingAddress: { firstName: 'Sana', phone: '03211234567' },
+  lineItems: { nodes: [{ title: 'Pure Himalayan Shilajit Resin', variantTitle: '30 g', quantity: 1, product: { id: 'gid://shopify/Product/9001' }, image: null }] },
+  fulfillments: [{ id: 'gid://shopify/Fulfillment/1', name: '#1042-F1', status: 'SUCCESS', displayStatus: 'OUT_FOR_DELIVERY', createdAt: hoursAgo(60), updatedAt: hoursAgo(2), estimatedDeliveryAt: null,
+    trackingInfo: [{ company: 'Insta World', number: 'IW123456', url: 'https://courier.example/iw' }],
+    events: { nodes: [
+      { status: 'IN_TRANSIT', message: 'Arrived at Lahore hub', happenedAt: hoursAgo(20), city: 'Lahore', province: 'Punjab', estimatedDeliveryAt: null },
+      { status: 'OUT_FOR_DELIVERY', message: 'Rider assigned', happenedAt: hoursAgo(2), city: 'Lahore', province: null, estimatedDeliveryAt: null }] } }],
+});
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
@@ -93,6 +105,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (/^\/admin\/api\/[\d-]+\/graphql\.json$/.test(url.pathname)) {
       const ok = req.headers['x-shopify-access-token'] === 'shpat_e2e';
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const q = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+      // Lean-mode lookups: one Insta World order with courier events, as a courier app writes them to Shopify.
+      if (ok && /orders\(first: 5/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { orders: { nodes: /1042/.test(q.variables?.q ?? '') ? [LEAN_ORDER()] : [] } } })); }
+      if (ok && /order\(id/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { order: q.variables?.id === LEAN_ORDER().id ? LEAN_ORDER() : null } })); }
       res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(ok ? { data: { shop: { name: 'Earthly Elementals (e2e)', myshopifyDomain: SHOP }, orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } : {}));
     }

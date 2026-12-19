@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { asSystem } from '@/core/db';
 import { verifyProxySignature } from '@/modules/track/shopify/hmac';
 import { lookupOrder, viewByToken } from '@/modules/track/public';
+import { findShop, isLeanMode } from '@/modules/track/lean/config';
+import { leanLookup, leanView } from '@/modules/track/lean/view';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,7 +18,32 @@ export const dynamic = 'force-dynamic';
 const headers = { 'Cache-Control': 'no-store, private', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
 const fail = (status: number, error: string) => NextResponse.json({ ok: false, error }, { status, headers });
 
+/** Lean mode (MT_MODE=lean): no database; each store's own app secret verifies the proxy call, data comes live from Shopify. */
+async function handleLean(req: Request, path: string[]) {
+  const url = new URL(req.url);
+  const shop = findShop(url.searchParams.get('shop') ?? '');
+  if (!shop || !verifyProxySignature(url.searchParams, shop.clientSecret)) return fail(401, 'unauthorized');
+  const customerId = url.searchParams.get('logged_in_customer_id') || null;
+  const ip = req.headers.get('x-shopify-client-ip')?.trim() || (req.headers.get('x-forwarded-for') ?? '').split(',')[0]!.trim() || null;
+  const action = path.join('/');
+  if (action === 'ping') return NextResponse.json({ ok: true }, { headers });
+  if (req.method !== 'POST') return fail(405, 'method_not_allowed');
+  let body: Record<string, unknown> = {};
+  try { body = (await req.json()) as Record<string, unknown>; } catch { return fail(400, 'invalid'); }
+  try {
+    const out = action === 'lookup' ? await leanLookup(shop, body, ip, customerId)
+      : action === 'view' ? await leanView(shop, String(body.token ?? ''), ip)
+      : ({ ok: false, error: 'not_found' } as const);
+    if (!out.ok) return fail(out.error === 'rate_limited' ? 429 : out.error === 'invalid' ? 400 : 404, out.error);
+    return NextResponse.json({ ok: true, view: out.view }, { headers });
+  } catch (e) {
+    console.error('lean proxy', shop.shop, action, e instanceof Error ? e.message : e);
+    return fail(502, 'unavailable');
+  }
+}
+
 async function handle(req: Request, path: string[]) {
+  if (isLeanMode()) return handleLean(req, path);
   const url = new URL(req.url);
   if (!verifyProxySignature(url.searchParams, process.env.SHOPIFY_CLIENT_SECRET ?? '')) return fail(401, 'unauthorized');
   const shop = (url.searchParams.get('shop') ?? '').toLowerCase();
