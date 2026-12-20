@@ -38,11 +38,11 @@ export async function shopifyQuery<T>(s: LeanShop, query: string, variables: Rec
   throw new LeanShopifyError('Shopify Admin API kept throttling');
 }
 
+// Only read_orders is needed: Order.customer needs read_customers and LineItem.product needs read_products.
 const ORDER = `
   id name createdAt cancelledAt email phone
-  customer { id firstName }
   shippingAddress { firstName phone }
-  lineItems(first: 50) { nodes { title variantTitle quantity product { id } image { url } } }
+  lineItems(first: 50) { nodes { title variantTitle quantity image { url } } }
   fulfillments(first: 20) {
     id name status displayStatus createdAt updatedAt estimatedDeliveryAt
     trackingInfo(first: 10) { company number url }
