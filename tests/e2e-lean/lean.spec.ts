@@ -36,3 +36,16 @@ test('customer tracks an Insta World order live from Shopify, then reopens it fr
   expect(await fresh.evaluate(() => (window as unknown as { __analyticsUrl: string }).__analyticsUrl)).toBe(`${STORE}/pages/tracking`);
   await fresh.close();
 });
+
+test('an Insta World parcel shows Insta\'s own live history, without the courier\'s raw notes', async ({ page }) => {
+  await page.goto(`${STORE}/pages/tracking`);
+  await page.getByLabel('Order number').fill('#1043');
+  await page.getByLabel('Email or phone number').fill('sana@example.com');
+  await page.getByRole('button', { name: 'Track order' }).click();
+  const parcel = page.locator('.tracking-parcel');
+  await expect(parcel.locator('.tracking-parcel__status')).toHaveText('Delivery attempted');
+  await expect(parcel.getByText('LP777')).toBeVisible();
+  await expect(parcel.getByText('Delivery attempt failed')).toBeVisible();
+  await expect(parcel.getByText('Picked up by courier')).toBeVisible();
+  expect(await page.content()).not.toContain('Consignee not at home');
+});

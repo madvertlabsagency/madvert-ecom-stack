@@ -6,8 +6,9 @@ const APP = 'http://localhost:3110';
 const HARNESS = 'http://localhost:3210';
 const env = {
   MT_MODE: 'lean',
-  MT_ENCRYPTION_KEY: 'k8Jm0g2m7x3nq4N2nWlq3m1Vv7r0bq3xY5c6d7e8f9A=',
-  MT_LEAN_SHOPS: JSON.stringify([{ shop: 'ee-e2e.myshopify.com', clientId: 'e2e-client-id', clientSecret: 'e2e-shopify-secret', brand: 'Earthly Elementals' }]),
+  // No MT_ENCRYPTION_KEY: lean links use a key derived from the store's app secret.
+  MT_LEAN_SHOPS: JSON.stringify([{ shop: 'ee-e2e.myshopify.com', clientId: 'e2e-client-id', clientSecret: 'e2e-shopify-secret', brand: 'Earthly Elementals', instaApiKey: 'iw_e2e' }]),
+  INSTA_API_BASE: `${HARNESS}/insta/v2`,
   SHOPIFY_CLIENT_SECRET: 'e2e-shopify-secret',
   SHOPIFY_API_BASE_OVERRIDE: HARNESS,
   THEME_DIR: process.env.THEME_DIR ?? '../earthlyelementalstheme',

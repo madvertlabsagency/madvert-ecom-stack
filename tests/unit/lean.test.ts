@@ -69,13 +69,19 @@ describe('lean verification and links', () => {
     expect(contactMatches(order(), 'other@example.com')).toBe(false);
   });
   it('tokens are opaque, URL-safe, shop-bound and expire', () => {
-    const t = leanToken(SHOP, '5550001', Date.UTC(2026, 11, 10));
+    const t = leanToken(shop, '5550001', Date.UTC(2026, 11, 10));
     expect(t).toMatch(/^[A-Za-z0-9_-]{40,128}$/);
     expect(t).not.toContain('5550001');
-    expect(readLeanToken(SHOP, t, Date.UTC(2026, 11, 20))).toBe('5550001');
-    expect(readLeanToken('other.myshopify.com', t, Date.UTC(2026, 11, 20))).toBeNull();
-    expect(readLeanToken(SHOP, t, Date.UTC(2027, 7, 1))).toBeNull(); // past 180 days
-    expect(readLeanToken(SHOP, t.slice(0, -2) + (t.endsWith('A') ? 'BB' : 'AA'), Date.UTC(2026, 11, 20))).toBeNull(); // tampered
+    expect(readLeanToken(shop, t, Date.UTC(2026, 11, 20))).toBe('5550001');
+    expect(readLeanToken({ ...shop, shop: 'other.myshopify.com' }, t, Date.UTC(2026, 11, 20))).toBeNull();
+    expect(readLeanToken(shop, t, Date.UTC(2027, 7, 1))).toBeNull(); // past 180 days
+    const saved = process.env.MT_ENCRYPTION_KEY;
+    delete process.env.MT_ENCRYPTION_KEY; // lean default: key derived from each store's app secret
+    const d = leanToken(shop, '5550001', Date.UTC(2026, 11, 10));
+    expect(readLeanToken(shop, d, Date.UTC(2026, 11, 20))).toBe('5550001');
+    expect(readLeanToken({ ...shop, clientSecret: 'other-secret' }, d, Date.UTC(2026, 11, 20))).toBeNull();
+    if (saved === undefined) delete process.env.MT_ENCRYPTION_KEY; else process.env.MT_ENCRYPTION_KEY = saved;
+    expect(readLeanToken(shop, t.slice(0, -2) + (t.endsWith('A') ? 'BB' : 'AA'), Date.UTC(2026, 11, 20))).toBeNull(); // tampered
   });
 });
 

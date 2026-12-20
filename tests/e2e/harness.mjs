@@ -87,6 +87,17 @@ const LEAN_ORDER = () => ({
       { status: 'OUT_FOR_DELIVERY', message: 'Rider assigned', happenedAt: hoursAgo(2), city: 'Lahore', province: null, estimatedDeliveryAt: null }] } }],
 });
 
+// #1043: booked through Insta World, Shopify holds only the tracking number; the history comes from Insta's Merchant API.
+const INSTA_ORDER = () => ({ ...LEAN_ORDER(), id: 'gid://shopify/Order/5550002', name: '#1043',
+  fulfillments: [{ id: 'gid://shopify/Fulfillment/2', name: '#1043-F1', status: 'SUCCESS', displayStatus: 'FULFILLED', createdAt: hoursAgo(50), updatedAt: hoursAgo(50), estimatedDeliveryAt: null,
+    trackingInfo: [{ company: 'Leopards', number: 'LP777', url: null }], events: { nodes: [] } }] });
+const INSTA_EVENTS = () => ({ data: [
+  { status: 'BOOKED', status_label: 'Booked', courier_status_raw: 'Booked', occurred_at: hoursAgo(50), recorded_at: hoursAgo(50) },
+  { status: 'PICKED_UP', status_label: 'Picked up', courier_status_raw: 'Picked', occurred_at: hoursAgo(40), recorded_at: hoursAgo(40) },
+  { status: 'DELIVERY_ATTEMPT_FAILED', status_label: 'Delivery attempt failed', courier_status_raw: 'Consignee not at home, Ali', occurred_at: hoursAgo(3), recorded_at: hoursAgo(3) }],
+  meta: { tracking_number: 'LP777', current_status: { code: 'DELIVERY_ATTEMPT_FAILED', group: 'exception', label: 'Delivery attempt failed' } } });
+const leanOrderFor = (q) => (/1043/.test(q) ? [INSTA_ORDER()] : /1042/.test(q) ? [LEAN_ORDER()] : []);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
@@ -108,10 +119,17 @@ const server = http.createServer(async (req, res) => {
       const chunks = []; for await (const c of req) chunks.push(c);
       const q = JSON.parse(Buffer.concat(chunks).toString() || '{}');
       // Lean-mode lookups: one Insta World order with courier events, as a courier app writes them to Shopify.
-      if (ok && /orders\(first: 5/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { orders: { nodes: /1042/.test(q.variables?.q ?? '') ? [LEAN_ORDER()] : [] } } })); }
-      if (ok && /order\(id/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { order: q.variables?.id === LEAN_ORDER().id ? LEAN_ORDER() : null } })); }
+      if (ok && /orders\(first: 5/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { orders: { nodes: leanOrderFor(q.variables?.q ?? '') } } })); }
+      if (ok && /order\(id/.test(q.query ?? '')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: { order: [LEAN_ORDER(), INSTA_ORDER()].find((o) => o.id === q.variables?.id) ?? null } })); }
       res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(ok ? { data: { shop: { name: 'Earthly Elementals (e2e)', myshopifyDomain: SHOP }, orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } : {}));
+    }
+    // InstaWorld Merchant API v2 stand-in (INSTA_API_BASE points here), shaped as its OpenAPI spec.
+    if (url.pathname.startsWith('/insta/v2/')) {
+      const ok = req.headers.authorization === 'Bearer iw_e2e';
+      const found = ok && url.pathname === '/insta/v2/shipments/LP777/events';
+      res.writeHead(found ? 200 : ok ? 404 : 401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(found ? INSTA_EVENTS() : { error: { code: ok ? 'not_found' : 'invalid_api_key', message: '', details: [], request_id: 'req_e2e' } }));
     }
     if (url.pathname.startsWith('/auth/v1/')) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{}'); }
     if (url.pathname === '/pages/tracking') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(await trackingPage()); }

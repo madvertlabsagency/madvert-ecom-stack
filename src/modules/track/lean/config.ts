@@ -20,6 +20,8 @@ const Shop = z.object({
   supportUrl: z.string().nullable().optional(),
   storefrontUrl: z.string().nullable().optional(),
   apiVersion: z.string().default('2026-10'),
+  /** InstaWorld Merchant API v2 key (portal → API Access). Optional: without it tracking comes from Shopify only. */
+  instaApiKey: z.string().min(1).nullable().optional(),
 });
 export type LeanShop = z.infer<typeof Shop>;
 
@@ -27,13 +29,13 @@ export const isLeanMode = () => process.env.MT_MODE === 'lean';
 
 let cache: { raw: string; shops: LeanShop[] } | null = null;
 export function leanShops(): LeanShop[] {
-  const raw = `${process.env.MT_LEAN_SHOPS ?? ''}|${process.env.SHOPIFY_SHOP ?? ''}|${process.env.SHOPIFY_CLIENT_ID ?? ''}`;
+  const raw = `${process.env.MT_LEAN_SHOPS ?? ''}|${process.env.SHOPIFY_SHOP ?? ''}|${process.env.SHOPIFY_CLIENT_ID ?? ''}|${process.env.INSTA_API_KEY ?? ''}`;
   if (cache?.raw === raw) return cache.shops;
   const list: unknown[] = [];
   if (process.env.MT_LEAN_SHOPS) list.push(...(JSON.parse(process.env.MT_LEAN_SHOPS) as unknown[]));
   if (process.env.SHOPIFY_SHOP && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) {
     list.push({ shop: process.env.SHOPIFY_SHOP, clientId: process.env.SHOPIFY_CLIENT_ID, clientSecret: process.env.SHOPIFY_CLIENT_SECRET,
-      brand: process.env.MT_BRAND_NAME ?? '', apiVersion: process.env.SHOPIFY_API_VERSION ?? '2026-10' });
+      brand: process.env.MT_BRAND_NAME ?? '', instaApiKey: process.env.INSTA_API_KEY || null, apiVersion: process.env.SHOPIFY_API_VERSION ?? '2026-10' });
   }
   const shops = list.map((s) => Shop.parse(s));
   cache = { raw, shops };
