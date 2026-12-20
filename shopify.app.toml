@@ -1,0 +1,45 @@
+# Madvert Track: Shopify app configuration (Dev Dashboard app, deployed with `shopify app deploy`).
+# client_id is public; the client secret lives only in Vercel as SHOPIFY_CLIENT_SECRET.
+# Replace the placeholders below before deploying (see docs/SHOPIFY_SETUP.md).
+
+client_id = "REPLACE_WITH_DEV_DASHBOARD_CLIENT_ID"
+name = "Madvert Track"
+application_url = "https://REPLACE_WITH_ADMIN_DEPLOYMENT/"
+embedded = false
+
+[access_scopes]
+# Start read-only. Add write_merchant_managed_fulfillment_orders only when enabling tracking URL write-back.
+scopes = "read_orders,read_merchant_managed_fulfillment_orders,read_products,write_app_proxy"
+
+[webhooks]
+api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  topics = [
+    "orders/create",
+    "orders/updated",
+    "orders/cancelled",
+    "fulfillments/create",
+    "fulfillments/update",
+    "fulfillment_events/create",
+    "refunds/create",
+    "app/uninstalled"
+  ]
+  uri = "https://REPLACE_WITH_ADMIN_DEPLOYMENT/api/webhooks/shopify"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://REPLACE_WITH_ADMIN_DEPLOYMENT/api/webhooks/shopify"
+
+# Storefront → backend, signed by Shopify: https://earthlyelementals.pk/apps/track/*
+[app_proxy]
+url = "https://REPLACE_WITH_ADMIN_DEPLOYMENT/api/proxy"
+subpath = "track"
+prefix = "apps"
+
+# Reserved for the future authorization-code flow for external merchant stores (not implemented yet).
+[auth]
+redirect_urls = ["https://REPLACE_WITH_ADMIN_DEPLOYMENT/api/shopify/callback"]
+
+[pos]
+embedded = false
