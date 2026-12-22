@@ -18,7 +18,12 @@ export const currentUser = cache(async () => {
   return { id: data.user.id, email: (data.user.email ?? '').toLowerCase() };
 });
 
-export const getStaff = cache(async (): Promise<Staff | null> => {
+/**
+ * Memoised per request *and* per chosen brand: a server action that sets mt_brand and then redirects renders the
+ * target page in the same request, which must see the new brand (and its new membership), not the cached old one.
+ */
+export const getStaff = async (): Promise<Staff | null> => loadStaff((await cookies()).get('mt_brand')?.value);
+const loadStaff = cache(async (chosen: string | undefined): Promise<Staff | null> => {
   const user = await currentUser();
   if (!user) return null;
   const isBootstrap = bootstrapAdmins().includes(user.email);
@@ -32,7 +37,6 @@ export const getStaff = cache(async (): Promise<Staff | null> => {
   const brands = await asUser(user.id, (tx) => tx<BrandAccess[]>`
     select b.id, b.name, b.slug, b.organization_id, o.name as organization_name, core.brand_role(b.id) as role, b.currency, b.timezone
       from core.brands b join core.organizations o on o.id = b.organization_id order by o.name, b.name`);
-  const chosen = (await cookies()).get('mt_brand')?.value;
   const brand = brands.find((b) => b.id === chosen) ?? brands[0] ?? null;
   return { userId: user.id, email: user.email, isPlatformAdmin: Boolean(profile.is_platform_admin), brands: [...brands], brand };
 });
