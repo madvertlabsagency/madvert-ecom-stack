@@ -107,7 +107,7 @@ export default async function ProfitHome({ searchParams }: { searchParams: Promi
         <Kpi label="Working capital" value={d.workingCapital} cur={cur} hint="Money, receivables, inventory and advances, minus what is owed to suppliers, tax and customers." />
       </div>
       <Card className="mt-6 p-4 text-xs text-muted">
-        Not yet included automatically: Shopify payouts, Madvert Track courier costs and COD settlements, Meta Ads spend, email marketing, forecasting and the AI advisor. They are listed with their status in Integrations and in the feature checklist; nothing on this page is estimated.
+        Not yet included automatically: Shopify payouts, Madvert Track courier costs and COD settlements, Meta Ads spend, email marketing, forecasting and the AI advisor. They are listed with their status in Integrations and in the feature checklist; only the section marked as an estimate is estimated.
       </Card>
     </>
   );
