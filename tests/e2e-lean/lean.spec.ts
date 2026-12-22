@@ -8,6 +8,9 @@ test('lean mode: no admin app, health without a database', async ({ request }) =
   expect((await request.get(`${APP}/shipments`)).status()).toBe(404);
   expect((await request.get(`${APP}/`)).status()).toBe(200); // used as the Shopify app URL
   expect((await request.get(`${APP}/api/jobs/run`)).status()).toBe(404);
+  // The Klaviyo sync is reachable in lean mode but only with the cron secret.
+  expect((await request.get(`${APP}/api/cron/insta-klaviyo`)).status()).toBe(401);
+  expect((await request.get(`${APP}/api/cron/insta-klaviyo`, { headers: { Authorization: 'Bearer wrong' } })).status()).toBe(401);
 });
 
 test('customer tracks an Insta World order live from Shopify, then reopens it from the secure link', async ({ page, browser }) => {

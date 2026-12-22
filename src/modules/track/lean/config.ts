@@ -22,6 +22,10 @@ const Shop = z.object({
   apiVersion: z.string().default('2026-10'),
   /** InstaWorld Merchant API v2 key (portal → API Access). Optional: without it tracking comes from Shopify only. */
   instaApiKey: z.string().min(1).nullable().optional(),
+  /** Klaviyo private API key with events:write. Optional: without it no courier events go to Klaviyo. */
+  klaviyoPrivateKey: z.string().min(1).nullable().optional(),
+  /** Customer tracking page used in Klaviyo links; defaults to storefrontUrl + /pages/tracking. */
+  trackingPageUrl: z.string().url().nullable().optional(),
 });
 export type LeanShop = z.infer<typeof Shop>;
 
@@ -29,13 +33,15 @@ export const isLeanMode = () => process.env.MT_MODE === 'lean';
 
 let cache: { raw: string; shops: LeanShop[] } | null = null;
 export function leanShops(): LeanShop[] {
-  const raw = `${process.env.MT_LEAN_SHOPS ?? ''}|${process.env.SHOPIFY_SHOP ?? ''}|${process.env.SHOPIFY_CLIENT_ID ?? ''}|${process.env.INSTA_API_KEY ?? ''}`;
+  const raw = `${process.env.MT_LEAN_SHOPS ?? ''}|${process.env.SHOPIFY_SHOP ?? ''}|${process.env.SHOPIFY_CLIENT_ID ?? ''}|${process.env.INSTA_API_KEY ?? ''}|${process.env.KLAVIYO_PRIVATE_KEY ?? ''}|${process.env.MT_STOREFRONT_URL ?? ''}|${process.env.MT_TRACKING_PAGE_URL ?? ''}`;
   if (cache?.raw === raw) return cache.shops;
   const list: unknown[] = [];
   if (process.env.MT_LEAN_SHOPS) list.push(...(JSON.parse(process.env.MT_LEAN_SHOPS) as unknown[]));
   if (process.env.SHOPIFY_SHOP && process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) {
     list.push({ shop: process.env.SHOPIFY_SHOP, clientId: process.env.SHOPIFY_CLIENT_ID, clientSecret: process.env.SHOPIFY_CLIENT_SECRET,
-      brand: process.env.MT_BRAND_NAME ?? '', instaApiKey: process.env.INSTA_API_KEY || null, apiVersion: process.env.SHOPIFY_API_VERSION ?? '2026-10' });
+      brand: process.env.MT_BRAND_NAME ?? '', instaApiKey: process.env.INSTA_API_KEY || null,
+      klaviyoPrivateKey: process.env.KLAVIYO_PRIVATE_KEY || null, storefrontUrl: process.env.MT_STOREFRONT_URL || null,
+      trackingPageUrl: process.env.MT_TRACKING_PAGE_URL || null, apiVersion: process.env.SHOPIFY_API_VERSION ?? '2026-10' });
   }
   const shops = list.map((s) => Shop.parse(s));
   cache = { raw, shops };
