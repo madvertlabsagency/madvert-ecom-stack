@@ -9,6 +9,7 @@ import { fulfillmentFromRest, orderFromRest } from './shopify/mapping';
 import { importOrdersPage } from './shopify/importer';
 import { adapterFor } from './couriers/registry';
 import { syncInsta } from './couriers/instaworld';
+import { syncKlaviyo } from '@/modules/erp/connections';
 import { syncFromTrack } from '@/modules/engage/sync';
 import type { Status } from './status';
 
@@ -22,6 +23,7 @@ export const HANDLERS: Record<string, Handler> = {
   'shopify.import_orders': (tx, p, j) => importOrdersPage(tx, j.brand_id!, p.storeId, p.cursor ?? null, p.since ?? null, p.orderId),
   'tracking.refresh': (tx, p, j) => refreshShipment(tx, j.brand_id!, p.shipmentId),
   'insta.sync': (tx, p, j) => syncInsta(tx, j.brand_id!, p.connectionId),
+  'klaviyo.sync': (tx, p, j) => syncKlaviyo(tx, j.brand_id!, p.connectionId),
   'customers.sync': (tx, _p, j) => syncCustomers(tx, j.brand_id!),
   'automation.sweep': (tx) => sweep(tx),
 };

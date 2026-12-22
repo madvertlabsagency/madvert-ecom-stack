@@ -162,7 +162,7 @@ export async function refreshShipment(tx: Tx, brandId: string, shipmentId: strin
   return `${s.provider_code}: ${applied} applied`;
 }
 
-/** Pulls what changed in Shopify and InstaWorld since the last run, so orders stay current without webhooks. */
+/** Pulls what changed in Shopify, InstaWorld and Klaviyo since the last run, so orders stay current without webhooks. */
 export async function queueImports(tx: Tx, brandId: string): Promise<number> {
   const slot = Math.floor(Date.now() / 900_000);
   let n = 0;
@@ -174,6 +174,9 @@ export async function queueImports(tx: Tx, brandId: string): Promise<number> {
   }
   for (const c of await tx`select id from track.courier_connections where brand_id = ${brandId} and provider_code = 'instaworld' and status = 'verified'`) {
     if (await enqueue(tx, 'insta.sync', { connectionId: c.id }, { brandId, idempotencyKey: `insta:${c.id}:slot:${slot}`, priority: 130, maxAttempts: 3 })) n++;
+  }
+  for (const c of await tx`select id from core.integration_connections where brand_id = ${brandId} and provider = 'klaviyo' and status = 'verified'`) {
+    if (await enqueue(tx, 'klaviyo.sync', { connectionId: c.id }, { brandId, idempotencyKey: `klaviyo:${c.id}:slot:${slot}`, priority: 140, maxAttempts: 3 })) n++;
   }
   return n;
 }

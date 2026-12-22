@@ -3,14 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addMember, asSystem, asUser, makeTenant } from './helpers';
 import { staffAction } from '@/core/db';
-import { connectInsta, connectKlaviyo, connectShopify, disconnect } from '@/modules/erp/connections';
+import { connectInsta, connectKlaviyo, connectShopify, disconnect, syncKlaviyo } from '@/modules/erp/connections';
 import { importOrdersPage } from '@/modules/track/shopify/importer';
 import { syncInsta } from '@/modules/track/couriers/instaworld';
 import { queueImports, refreshShipment } from '@/modules/track/automations/engine';
 
 /** Local stand-ins for Shopify, InstaWorld and Klaviyo, speaking the documented request/response shapes. */
 const calls: { url: string; headers: http.IncomingHttpHeaders; body: string }[] = [];
-let server: http.Server, instaDown = 0;
+let server: http.Server, instaDown = 0, klavCode = 0, klavFlow = 'draft';
 let T: Awaited<ReturnType<typeof makeTenant>>;
 const shop = `ee-conn-${Date.now()}.myshopify.com`;
 const INSTA = 'iw_good_key', KLAV = 'pk_good_key', SECRET = 'own-secret';
@@ -46,9 +46,10 @@ beforeAll(async () => {
           { status: 'CLAIM_IN_PROCESS', recorded_at: '2026-12-06T10:30:00Z' }] });
       }
       if (url.startsWith('/api/')) {
+        if (klavCode) return send(klavCode, {});
         if (auth !== `Klaviyo-API-Key ${KLAV}` || !req.headers.revision) return send(401, {});
         if (url === '/api/accounts') return send(200, { data: [{ attributes: { contact_information: { organization_name: 'Earthly Elementals' }, preferred_currency: 'PKR', timezone: 'Asia/Karachi' } }] });
-        return send(200, { data: [{ attributes: { name: 'Welcome', status: 'draft', archived: false } }, { attributes: { name: 'Old', status: 'draft', archived: true } }] });
+        return send(200, { data: [{ attributes: { name: 'Welcome', status: klavFlow, archived: false } }, { attributes: { name: 'Old', status: 'draft', archived: true } }] });
       }
       send(404, {});
     });
@@ -128,6 +129,22 @@ describe('Connections', () => {
     await asSystem((tx) => tx`insert into core.stores (brand_id, shop_domain, status) values (${other.brandId}, ${`q-${shop}`}, 'verified')`);
     expect(await asSystem((tx) => queueImports(tx, other.brandId))).toBe(1);
     expect(await asSystem((tx) => queueImports(tx, other.brandId))).toBe(0);
+  });
+  it('re-reads Klaviyo on its own, survives a hiccup and turns red when the key is refused', async () => {
+    const row = async () => (await asSystem((tx) => tx`select id, status, last_error, config from core.integration_connections where brand_id = ${T.brandId} and provider = 'klaviyo'`))[0]!;
+    const { id } = await row();
+    await asSystem((tx) => queueImports(tx, T.brandId));
+    expect((await asSystem((tx) => tx`select payload from core.background_jobs where brand_id = ${T.brandId} and type = 'klaviyo.sync'`))[0]!.payload).toEqual({ connectionId: id });
+    const sync = () => asSystem((tx) => syncKlaviyo(tx, T.brandId, id));
+    klavFlow = 'live';
+    expect(await sync()).toBe('updated');
+    expect((await row()).config.flows).toEqual([{ name: 'Welcome', status: 'live' }]);
+    klavCode = 503; await sync();
+    expect(await row()).toMatchObject({ status: 'verified', last_error: expect.stringContaining('503') });
+    klavCode = 401; await sync();
+    expect(await row()).toMatchObject({ status: 'error', last_error: expect.stringContaining('refused') });
+    klavCode = 0; await asSystem((tx) => connectKlaviyo(tx, T.brandId, KLAV));
+    expect(await row()).toMatchObject({ status: 'verified', last_error: null });
   });
   it('is for owners and admins only, and staff never read the keys', async () => {
     const ops = await addMember(T.orgId, 'operations');

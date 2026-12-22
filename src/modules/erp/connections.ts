@@ -6,7 +6,7 @@
  */
 import type { Tx } from '@/core/db';
 import { audit } from '@/core/audit';
-import { encrypt } from '@/core/crypto';
+import { decrypt, encrypt } from '@/core/crypto';
 import { queueImports } from '@/modules/track/automations/engine';
 import { instaworldAdapter } from '@/modules/track/couriers/instaworld';
 import { KLAVIYO_REVISION } from '@/modules/track/lean/klaviyo';
@@ -87,6 +87,24 @@ export async function connectKlaviyo(tx: Tx, brandId: string, apiKey: string): P
   await tx`update core.integration_connections set status = 'verified', verified_at = now(), last_checked_at = now(), last_error = null, config = ${tx.json(acc as never)} where id = ${c!.id}`;
   await audit(tx, { brandId, action: 'integration.verified', entityType: 'integration', entityId: c!.id, details: { provider: 'klaviyo' } });
   return `Connected to ${acc.organization}`;
+}
+
+/** Re-reads the account and flow statuses with the saved key. A refused key turns the connection red; a hiccup is only noted. */
+export async function syncKlaviyo(tx: Tx, brandId: string, connectionId: string): Promise<string> {
+  const [c] = await tx`select s.ciphertext from core.integration_connections c
+    join core.integration_secrets s on s.owner_kind = 'connection' and s.owner_id = c.id and s.name = 'api_key'
+    where c.id = ${connectionId} and c.brand_id = ${brandId} and c.provider = 'klaviyo' and c.status = 'verified'`;
+  if (!c) return 'skipped: not connected';
+  try {
+    const acc = await readKlaviyo(decrypt(c.ciphertext));
+    await tx`update core.integration_connections set last_checked_at = now(), last_error = null, config = ${tx.json(acc as never)} where id = ${connectionId}`;
+    return 'updated';
+  } catch (e) {
+    const msg = (e as Error).message;
+    const refused = /^Klaviyo 40[13]/.test(msg);
+    await tx`update core.integration_connections set last_checked_at = now(), last_error = ${msg}, status = ${refused ? 'error' : 'verified'} where id = ${connectionId}`;
+    return `failed: ${msg}`;
+  }
 }
 
 export type Service = 'shopify' | 'instaworld' | 'klaviyo';

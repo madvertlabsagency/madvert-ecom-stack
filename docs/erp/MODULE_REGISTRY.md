@@ -22,7 +22,7 @@ to an app (`src/app/(company)`).
 **Connections** (`/connections`, `src/modules/erp/connections.ts`): an owner or admin pastes the Shopify app credentials,
 the InstaWorld API key and a Klaviyo private key once. Each is tested with a real authenticated call before it is saved,
 stored encrypted in `core.integration_secrets` and never shown again. All three only read. The 15-minute sweep
-(`queueImports`) then pulls changed Shopify orders and InstaWorld parcels; new orders flow on to Engage (`customers.sync`).
+(`queueImports`) then pulls changed Shopify orders and InstaWorld parcels and re-reads Klaviyo flow statuses; new orders flow on to Engage (`customers.sync`).
 
 **Look**: `globals.css` holds the theme (page glow, `fill-accent`, `text-gradient`, `side`/`nav-section`, `lift`), all tinted
 from `--app-accent`. Light is the default; dark is the person's choice. Logos are in `public/brand` and rendered by
