@@ -41,6 +41,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Label>Courier per parcel, lowest<Input name="courierLow" inputMode="decimal" defaultValue={m(est.courierLowMinor)} /></Label>
             <Label>Courier per parcel, highest<Input name="courierHigh" inputMode="decimal" defaultValue={m(est.courierHighMinor)} /></Label>
             <Label>Meta Ads per order<Input name="adsPerOrder" inputMode="decimal" defaultValue={m(est.adsPerOrderMinor)} /></Label>
+            <Label>Tax on ads, %<Input name="adTaxPct" inputMode="decimal" defaultValue={est.adTaxBp ? String(est.adTaxBp / 100) : ''} /></Label>
+            <Label>Tools and subscriptions per month<Input name="toolsMonthly" inputMode="decimal" defaultValue={m(est.toolsMonthlyMinor)} /></Label>
             <Label>Team per month<Input name="teamMonthly" inputMode="decimal" defaultValue={m(est.teamMonthlyMinor)} /></Label>
             <Button className="sm:w-fit">Save typical costs</Button>
           </form>

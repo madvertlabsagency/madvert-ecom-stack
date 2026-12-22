@@ -237,7 +237,11 @@ export async function closeBooksAction(f: F) {
 export async function saveCostEstimates(f: F) {
   await run('/profit/settings', 'Typical costs saved', async (tx, ctx) => {
     const v = (k: string) => { const t = s(f, k); if (!t) return null; const n = parseMoney(t); if (n < 0) throw new Error('A cost cannot be negative'); return n; };
-    const e = { courierLowMinor: v('courierLow'), courierHighMinor: v('courierHigh'), adsPerOrderMinor: v('adsPerOrder'), teamMonthlyMinor: v('teamMonthly') };
+    const pct = s(f, 'adTaxPct');
+    if (pct && !/^\d{1,2}(\.\d{1,2})?$/.test(pct)) throw new Error('Tax on ads must be a percentage like 7');
+    const [w, d = ''] = pct.split('.');
+    const e = { courierLowMinor: v('courierLow'), courierHighMinor: v('courierHigh'), adsPerOrderMinor: v('adsPerOrder'), teamMonthlyMinor: v('teamMonthly'), toolsMonthlyMinor: v('toolsMonthly'),
+      adTaxBp: pct ? Number(w) * 100 + Number(d.padEnd(2, '0')) : null };
     if (e.courierLowMinor !== null && e.courierHighMinor !== null && e.courierLowMinor > e.courierHighMinor) throw new Error('The lowest courier rate is more than the highest');
     await tx`update profit.brand_settings set cost_estimates = ${tx.json(e as never)}, updated_at = now() where brand_id = ${ctx.brandId}`;
     await audit(tx, { brandId: ctx.brandId, actorUserId: ctx.userId, action: 'profit.cost_estimates.saved', details: e });

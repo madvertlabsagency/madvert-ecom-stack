@@ -5,7 +5,7 @@
  */
 import { addDays } from './periods';
 
-export interface CostEstimates { courierLowMinor?: number | null; courierHighMinor?: number | null; adsPerOrderMinor?: number | null; teamMonthlyMinor?: number | null }
+export interface CostEstimates { courierLowMinor?: number | null; courierHighMinor?: number | null; adsPerOrderMinor?: number | null; adTaxBp?: number | null; teamMonthlyMinor?: number | null; toolsMonthlyMinor?: number | null }
 export interface EstimateRow { label: string; low: number; high: number; how: string }
 
 /** Monthly amount for from..to, each day counted as its share of its own month. */
@@ -26,7 +26,13 @@ export function estimateCosts(e: CostEstimates, a: { orders: number; from: strin
   const lowC = e.courierLowMinor ?? e.courierHighMinor, highC = e.courierHighMinor ?? e.courierLowMinor;
   if (lowC && highC && a.missing.includes('Courier')) rows.push({ label: 'Courier', low: lowC * a.orders, high: highC * a.orders, how: `${a.orders} order(s) at the usual rate per parcel` });
   if (e.adsPerOrderMinor && a.missing.includes('Meta Ads')) rows.push({ label: 'Meta Ads', low: e.adsPerOrderMinor * a.orders, high: e.adsPerOrderMinor * a.orders, how: `${a.orders} order(s) at the usual ad cost per order` });
+  if (e.adsPerOrderMinor && e.adTaxBp && a.missing.includes('Tax on ads') && a.missing.includes('Meta Ads')) { const v = Math.round((e.adsPerOrderMinor * a.orders * e.adTaxBp) / 10_000); rows.push({ label: 'Tax on ads', low: v, high: v, how: `${e.adTaxBp / 100}% of the ad cost` }); }
   const from = a.from > a.firstSale ? a.from : a.firstSale;
-  if (e.teamMonthlyMinor && from <= a.to && a.missing.includes('Team')) { const v = monthlyShare(e.teamMonthlyMinor, from, a.to); rows.push({ label: 'Team', low: v, high: v, how: `monthly cost for the days ${from} to ${a.to}` }); }
+  if (from > a.to) return rows;
+  for (const [label, monthly] of [['Team', e.teamMonthlyMinor], ['Tools and subscriptions', e.toolsMonthlyMinor]] as const) {
+    if (!monthly || !a.missing.includes(label)) continue;
+    const v = monthlyShare(monthly, from, a.to);
+    rows.push({ label, low: v, high: v, how: `monthly cost for the days ${from} to ${a.to}` });
+  }
   return rows;
 }

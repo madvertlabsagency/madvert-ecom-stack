@@ -14,6 +14,10 @@ describe('estimated costs', () => {
     const rows = estimateCosts(rates, { orders: 2, from: '2000-01-01', to: '2026-12-31', firstSale: '2026-12-01', missing: all });
     expect(rows.map((r) => [r.label, r.low, r.high])).toEqual([['Courier', 40000, 70000], ['Meta Ads', 200000, 200000], ['Team', 5000000, 5000000]]);
   });
+  it('adds the ad tax and monthly tools', () => {
+    const rows = estimateCosts({ adsPerOrderMinor: 100000, adTaxBp: 700, toolsMonthlyMinor: 700000 }, { orders: 3, from: '2026-12-01', to: '2026-12-31', firstSale: '2026-12-01', missing: [...all, 'Tools and subscriptions'] });
+    expect(rows.map((r) => [r.label, r.low])).toEqual([['Meta Ads', 300000], ['Tax on ads', 21000], ['Tools and subscriptions', 700000]]);
+  });
   it('stops estimating a cost once the real one is recorded, and shows nothing without sales or rates', () => {
     const a = { orders: 2, from: '2026-12-01', to: '2026-12-31', firstSale: '2026-12-01' };
     expect(estimateCosts(rates, { ...a, missing: ['Meta Ads'] }).map((r) => r.label)).toEqual(['Meta Ads']);
