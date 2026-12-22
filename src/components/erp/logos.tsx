@@ -3,8 +3,8 @@ import { cn } from '@/lib/utils';
 /* eslint-disable @next/next/no-img-element -- small static files from public/brand, no optimisation needed */
 const Pair = ({ light, dark, alt, className }: { light: string; dark: string; alt: string; className?: string }) => (
   <>
-    <img src={`/brand/${light}.png`} alt={alt} className={cn('dark:hidden', className)} />
-    <img src={`/brand/${dark}.png`} alt={alt} className={cn('hidden dark:block', className)} />
+    <img src={`/brand/${light}.webp`} loading="lazy" alt={alt} className={cn('dark:hidden', className)} />
+    <img src={`/brand/${dark}.webp`} loading="lazy" alt={alt} className={cn('hidden dark:block', className)} />
   </>
 );
 

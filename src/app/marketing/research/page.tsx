@@ -12,7 +12,7 @@ export default async function Research({ searchParams }: { searchParams: Promise
   const staff = await requireGrowth();
   const d = await read(staff, async (tx) => ({
     items: await tx`select * from growth.research_items where brand_id = ${staff.brand.id} order by kind, status = 'validated' desc, evidence_count desc`,
-    comps: await tx`select *, observed_on::text as observed_on from growth.competitor_refs where brand_id = ${staff.brand.id} order by observed_on desc`,
+    comps: await tx`select *, observed_on::text as observed_on from growth.competitor_refs r where brand_id = ${staff.brand.id} order by r.observed_on desc`,
   }));
   const kinds = [...new Set(d.items.map((i) => i.kind as string))];
   return (
