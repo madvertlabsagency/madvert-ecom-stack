@@ -89,3 +89,27 @@ Read docs/engage/ENGAGE_ARCHITECTURE.md, CUSTOMER_DATA_OWNERSHIP.md and CONSENT_
     replacements are person-approved decisions, money is booked in Profit. No health information stored or inferred.
 37. **Exports and lists are pseudonymous**: no email, phone or address. Demo data only in `is_demo` brands.
 38. Engage tests: `tests/unit/engage-metrics.test.ts`, `tests/db/engage.test.ts`, `tests/e2e/engage.spec.ts`.
+
+## Madvert Research (`/research`, `research` schema, `src/modules/research`)
+
+Read docs/research/RESEARCH_ARCHITECTURE.md, PRODUCT_SCORING_RULES.md and EVIDENCE_VERIFICATION.md first.
+
+41. **Scores are deterministic** (`scoring.ts`): people rate 0–5 with a note; AI may explain a score, never produce it.
+    Low coverage gives "insufficient evidence", a risk criterion at ≤1 gives "high risk". A score is not a forecast.
+42. **Never fabricate research.** No invented competitor revenue, ad spend, sales, ROAS, conversion rates, market sizes,
+    growth rates, customer quotes, certifications or study results. Third-party figures are stored as labelled estimates.
+43. **Research writes only `research.*`.** Other departments are reached through their service functions
+    (`createSupplier`, `createBrief`, `createResearch`) or `research.handoffs`. Writes go through
+    `researchAction(userId, brandId, cap, fn, also?)`; research tables have no write policies.
+44. **Compliance is human.** Scientific/regulatory/quality/claim evidence waits for a person with `compliance`; the
+    compliance stage needs a signed note. Ingredient-level evidence is never presented as finished-product evidence.
+    Health-claim language (`claimFlags`) never flows to Marketing automatically.
+45. **Customer data**: reviews are masked on entry (`maskPii`); internal feedback stays separate from competitor research;
+    small samples carry a caveat. Customer observations are hypotheses, not confirmed defects.
+46. **Sources**: `sources.ts` records each platform's real availability with the date checked. No scraping behind
+    logins, paywalls or CAPTCHAs; the page monitor respects robots.txt. A source is `connected` only after a successful
+    authenticated call (none is today).
+47. **Agents** (`agents.ts`) are bounded: budgets ≤ brand limits, 12 steps max, cancellable, web content treated as
+    untrusted, facts need a URL retrieved in the run. Output is a suggestion a person records.
+48. Fictional demo rows only in `is_demo` brands (trigger `research.fictional_guard`).
+49. Research tests: `tests/unit/research-engine.test.ts`, `tests/db/research.test.ts`, `tests/e2e/research.spec.ts`.

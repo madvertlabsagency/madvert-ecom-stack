@@ -47,6 +47,20 @@ Nothing is written back.
 suppressions) and `customers/data_request` (recorded in `engage.privacy_requests` for a person). Coordinate any other
 change to this route with the Track work stream.
 
+## Research → Supply, Growth (built)
+
+- **Supplier transfer**: an approved `research.supplier_candidates` row calls Supply's `createSupplier` (which also links
+  the Profit party). Needs Research `approve` and Supply `procure`. Research refuses candidates whose name already exists
+  in `supply.suppliers`, so no competing record is created.
+- **Marketing**: an ad pattern calls Growth's `createBrief` (brief for an ORIGINAL concept, never the competitor's assets);
+  a validated avatar calls Growth's `createResearch`. Needs Growth `operate`. Health-claim language blocks the transfer.
+- **`research.handoffs.v1`** (outbox): `{ target: supply|growth|profit, kind, title, payload, source_type, source_id,
+  status: sent|accepted|declined|done, target_ref, answer_note }`, unique per (brand, kind, source). Used for improvement
+  investigations (not confirmed defects), launch packages and feasibility reviews. Today the receiving team answers on
+  `/research/improvements`; showing these in Supply and Growth inboxes is a shared-shell change still to coordinate.
+- **Reads** (no writes): `profit.product_costs` (feasibility prefill), `supply.items` (SKU link), `growth.settings`
+  (courier, RTO, fee, damage defaults). Each prefilled value is labelled with where it came from.
+
 ## ERP shell contract (built)
 
 `<ErpShell staff module title tagline nav quick search banner>`; `module` must be a key in `ERP_MODULES`.

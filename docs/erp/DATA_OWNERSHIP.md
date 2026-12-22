@@ -23,6 +23,12 @@ One owner per entity. "Reads" means a direct read inside the same database under
 | Marketing consent and suppression | Engage | `engage.consent_events`, `engage.suppressions` | Messaging modules (future) must check them |
 | Segments, customer stats, duplicate reviews | Engage | `engage.segments`, `customer_stats`, `merge_candidates` | — |
 | Support tickets | Engage | `engage.tickets`, `ticket_messages` | Refund/replacement decisions only; Profit books money |
+| Product opportunities, scores, validation, feasibility estimates | Research | `research.opportunities`, `score_runs`, `feasibility` | Approved products become real only in Profit/Supply (by SKU) |
+| Competitor database, prices observed, public ads, page snapshots | Research | `research.competitors`, `competitor_products`, `observations`, `ad_records` | Growth's `competitor_refs`/`research_items` stay for marketing notes; findings reach Growth via Growth's own functions |
+| Voice of customer (reviews, themes), avatars, market profiles | Research | `research.review_observations`, `avatars`, `markets` | — |
+| Supplier *candidates* (before they are suppliers) | Research | `research.supplier_candidates` | On approval Supply's `createSupplier` creates the real supplier; Research keeps only the link |
+| Research evidence and compliance repository | Research | `research.evidence` | — |
+| Requests to other departments | Research | `research.handoffs` (`research.handoffs.v1`) | Receiving team answers there |
 
 ## Rules
 
@@ -36,3 +42,6 @@ One owner per entity. "Reads" means a direct read inside the same database under
 - Engage never writes to `track.*`, `profit.*`, `supply.*` or `growth.*`; it reads Track orders through
   `engage.commerce.v1` (`src/modules/engage/commerce.ts`) and CAC through Growth's `commandCenter`. Details:
   docs/engage/CUSTOMER_DATA_OWNERSHIP.md.
+- Research never writes `track.*`, `profit.*`, `supply.*` or `growth.*` tables. It reads product costs (Profit), stock
+  items (Supply) and unit-economics defaults (Growth) as labelled prefills, and creates records in other departments only
+  through their service functions (`createSupplier`, `createBrief`, `createResearch`) or a `research.handoffs` row.
