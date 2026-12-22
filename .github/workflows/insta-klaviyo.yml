@@ -1,5 +1,6 @@
 name: Courier updates to Klaviyo
 # InstaWorld has no webhooks and Vercel Hobby crons run once a day, so GitHub calls the sync every 30 minutes.
+# GitHub often runs schedules late or skips them, so each run looks back 24h; Klaviyo unique_id stops duplicates.
 # Needs repository secrets TRACK_URL (e.g. https://madvert-ecom-stack.vercel.app) and CRON_SECRET (same value as on Vercel).
 on:
   schedule:
@@ -17,4 +18,4 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -z "$TRACK_URL" ] || [ -z "$CRON_SECRET" ]; then echo "TRACK_URL or CRON_SECRET not set; skipping."; exit 0; fi
-          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$TRACK_URL/api/cron/insta-klaviyo"
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$TRACK_URL/api/cron/insta-klaviyo?minutes=1440"
