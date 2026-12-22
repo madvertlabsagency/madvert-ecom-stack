@@ -145,12 +145,19 @@ export function verificationFields(o: OrderInput) {
   };
 }
 
-export const ORDER_FIELDS_GQL = `
+/**
+ * Order fields the app may read. Order.customer needs read_customers; LineItem.product/variant need read_products.
+ * Asking for a field without its scope makes Shopify reject the whole query, so those are left out when not granted.
+ */
+export const orderFieldsGql = (scopes: string[]) => {
+  const can = (r: string) => scopes.includes(`read_${r}`) || scopes.includes(`write_${r}`);
+  return `
   id name createdAt updatedAt cancelledAt closedAt email phone
   displayFinancialStatus displayFulfillmentStatus currencyCode paymentGatewayNames
   currentTotalPriceSet { shopMoney { amount } }
-  customer { id firstName }
+  ${can('customers') ? 'customer { id firstName }' : ''}
   shippingAddress { firstName city province countryCodeV2 phone }
-  lineItems(first: 50) { nodes { id title variantTitle quantity product { id } variant { id } image { url } } }
+  lineItems(first: 50) { nodes { id title variantTitle quantity ${can('products') ? 'product { id } variant { id }' : ''} image { url } } }
   fulfillments(first: 20) { id name status displayStatus createdAt updatedAt estimatedDeliveryAt trackingInfo(first: 10) { company number url } }
 `;
+};

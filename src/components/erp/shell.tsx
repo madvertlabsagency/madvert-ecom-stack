@@ -5,6 +5,8 @@ import { CommandPalette, SidebarToggle, ThemeToggle, AutoSubmitSelect } from '@/
 import { AppIcon } from './app-icon';
 import { COMPANY_LINKS, LIVE_APPS } from './modules';
 import { switchBrandAction } from './brand-switch';
+import { BrandMark, PlatformLogo } from './logos';
+import { NavLinks } from './nav-links';
 
 export interface NavGroup { group: string; items: { label: string; href: string }[] }
 
@@ -19,36 +21,34 @@ export function ErpShell({ staff, module, title, tagline, nav, quick = [], searc
   const home = LIVE_APPS.find((m) => m.key === module)?.href ?? '/apps';
   const own = [...nav.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group }))), ...quick.map((q) => ({ ...q, group: 'Quick actions' }))];
   const items = [...own, { label: 'All apps', href: '/apps', group: 'Apps' }, ...LIVE_APPS.filter((m) => m.key !== module).map((m) => ({ label: m.name, href: m.href, group: 'Apps' })), ...COMPANY_LINKS.map((c) => ({ ...c, group: 'Company' }))];
+  const brand = staff.brand?.name;
   const signOut = <form action="/auth/signout" method="post"><button className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-muted" title={staff.email}>Sign out</button></form>;
   return (
-    <div data-app={module} className="min-h-screen lg:grid lg:grid-cols-[232px_1fr] [[data-sidebar-collapsed]_&]:lg:grid-cols-[0_1fr]">
-      <aside className="hidden overflow-y-auto border-r border-white/10 bg-navy text-slate-300 lg:sticky lg:top-0 lg:block lg:h-screen [[data-sidebar-collapsed]_&]:lg:hidden">
-        <a href={home} className="flex items-center gap-3 px-4 pb-4 pt-5">
-          <AppIcon app={module} />
+    <div data-app={module} className="app-bg min-h-screen lg:grid lg:grid-cols-[256px_1fr] [[data-sidebar-collapsed]_&]:lg:grid-cols-[0_1fr]">
+      <aside className="side hidden overflow-y-auto border-r border-line lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col [[data-sidebar-collapsed]_&]:lg:hidden">
+        {brand && <div className="flex items-center gap-2.5 px-4 pt-5">
+          <BrandMark name={brand} /><span className="min-w-0 truncate text-sm font-extrabold tracking-tight">{brand}</span>
+        </div>}
+        <a href={home} className="fill-accent mx-3 mb-3 mt-4 flex items-center gap-3 rounded-2xl p-3 shadow-card">
+          <AppIcon app={module} className="bg-white/20 bg-none shadow-none" />
           <span className="min-w-0">
-            <span className="block text-base font-extrabold leading-tight text-white">{title}</span>
-            <span className="block text-[11px] leading-snug text-slate-400">{tagline}</span>
+            <span className="block text-[15px] font-extrabold leading-tight">{title}</span>
+            <span className="block text-[11px] leading-snug text-white/90">{tagline}</span>
           </span>
         </a>
-        <nav aria-label="Main" className="px-3 pb-8">
-          {nav.map((g) => (
-            <div key={g.group} className="mb-4">
-              <p className="px-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">{g.group}</p>
-              {g.items.map((i) => <a key={i.href} href={i.href} className="block rounded-md px-2 py-1.5 text-[13px] hover:bg-white/10 hover:text-white">{i.label}</a>)}
-            </div>
-          ))}
-        </nav>
+        <NavLinks nav={nav} home={home} label="Main" className="px-3 pb-6" />
+        <div className="mt-auto flex items-center justify-center gap-2 border-t border-line px-4 py-4"><span className="text-[10px] font-semibold text-muted">Powered by</span><PlatformLogo className="h-5" /></div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line border-t-4 border-t-(--app-accent) bg-surface/95 px-4 py-2.5 backdrop-blur print:hidden">
-          <a href={home} className="flex min-w-0 grow items-center gap-2 text-sm font-extrabold lg:hidden"><AppIcon app={module} className="size-7 rounded-lg" /><span className="truncate">{title}</span></a>
+        <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-surface/85 px-4 py-2.5 shadow-[0_8px_24px_-20px_rgb(30_41_82/.5)] backdrop-blur-lg print:hidden">
+          <a href={home} className="flex min-w-0 grow items-center gap-2 text-sm font-extrabold lg:hidden">{brand && <BrandMark name={brand} className="size-7" />}<AppIcon app={module} className="size-7 rounded-lg" /><span className="truncate">{title}</span></a>
           <span className="hidden lg:block"><SidebarToggle /></span>
           <details className="lg:hidden">
             <summary className="cursor-pointer rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold">Menu</summary>
-            <nav aria-label="App menu" className="absolute left-2 right-2 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-xl">
-              {own.map((i) => <a key={i.href + i.group} href={i.href} className="block rounded px-2 py-2 text-sm">{i.label}</a>)}
+            <div className="side absolute left-2 right-2 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-line p-3 shadow-xl">
+              <NavLinks nav={quick.length ? [...nav, { group: 'Quick actions', items: quick }] : nav} home={home} label="Sections" />
               <div className="mt-2 flex items-center justify-between border-t border-line pt-3"><ThemeToggle />{signOut}</div>
-            </nav>
+            </div>
           </details>
           <a href="/apps" className="flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-canvas"><LayoutGrid aria-hidden className="size-3.5" />All apps</a>
           {staff.brands.length > 0 && (

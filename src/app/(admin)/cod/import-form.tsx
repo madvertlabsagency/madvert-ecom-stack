@@ -14,7 +14,7 @@ export function SettlementForm({ action, connections }: { action: (p: R | null, 
         <label className="grid gap-1 text-xs font-semibold text-muted">Payout date<input name="settled_on" type="date" required className={cls} /></label>
         <label className="grid gap-1 text-xs font-semibold text-muted">Settlement CSV<input name="file" type="file" accept=".csv" required className="text-sm" /></label>
         <label className="grid gap-1 text-xs font-semibold text-muted">Evidence (statement PDF/image, optional)<input name="evidence" type="file" accept=".pdf,image/*" className="text-sm" /></label>
-        <div className="flex items-end"><button disabled={pending} className="h-9 rounded-lg bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Importing…' : 'Import settlement'}</button></div>
+        <div className="flex items-end"><button disabled={pending} className="h-9 rounded-xl fill-accent px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Importing…' : 'Import settlement'}</button></div>
       </form>
       {report && <div className="rounded-lg border border-line p-3 text-sm"><p className="font-semibold">{report.succeeded} of {report.total} lines matched{report.failed ? `, ${report.failed} need attention` : ''}.</p>
         <ul className="mt-2 max-h-60 overflow-y-auto text-xs">{report.rows.map((r) => <li key={r.row} className={r.ok ? 'text-muted' : 'text-red-600'}>Row {r.row}: {r.message}</li>)}</ul></div>}

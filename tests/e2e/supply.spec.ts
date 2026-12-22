@@ -100,6 +100,17 @@ test.describe.serial('Madvert Supply end to end', () => {
     await expect(page).toHaveURL(/\/track$/);
   });
 
+  test('connections explain each key and refuse a wrong one without saving it', async () => {
+    await page.goto(`${APP}/connections`);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Connections' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('Not connected', { exact: true })).toHaveCount(3);
+    await page.getByPlaceholder('iw_…').fill('not-an-insta-key');
+    await page.getByRole('button', { name: 'Connect InstaWorld' }).click();
+    await expect(page.getByText('An InstaWorld API key starts with iw_.')).toBeVisible();
+    await expect(page.getByText('Not connected', { exact: true })).toHaveCount(3);
+    expect(await page.getByPlaceholder('iw_…').inputValue()).toBe('');
+  });
+
   test('the ERP shell ties departments together', async () => {
     await page.goto(`${APP}/dashboard`);
     await expect(page.getByRole('heading', { name: 'Executive Command Center' })).toBeVisible();

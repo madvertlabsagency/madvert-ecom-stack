@@ -1,10 +1,12 @@
 # Courier integration
 
 Couriers Earthly Elementals uses: **Leopards, PostEx, Trax, Insta World, manual**.
+Insta World connects with its API key on the Connections page.
 
 **Insta World:** official Merchant API v2 spec received 20 Dec 2026 (`docs/couriers/instaworld/openapi.yaml`). A read-only
 tracking reader is built for lean mode (`src/modules/track/lean/insta.ts`, see docs/LEAN_SETUP.md). The full-mode adapter
-(`couriers/registry.ts`, sync via `GET /shipments?updated_since=` every 10 to 15 minutes) is not built yet, and shipment
+(`couriers/instaworld.ts`) syncs through `GET /shipments?updated_since=` every 15 minutes, matches parcels by tracking
+number and then by order number (`ref_no`), and reads history per parcel. It has not seen a real key yet. Shipment
 creation stays off until explicitly authorized.
 
 ## Rule

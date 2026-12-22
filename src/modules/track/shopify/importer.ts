@@ -1,8 +1,8 @@
 import { audit } from '@/core/audit';
 import type { Tx } from '@/core/db';
 import { enqueue } from '@/core/jobs';
-import { graphql, type StoreRow } from './client';
-import { ORDER_FIELDS_GQL, orderFromGraphql } from './mapping';
+import { getAccessToken, graphql, type StoreRow } from './client';
+import { orderFieldsGql, orderFromGraphql } from './mapping';
 import { upsertShopifyOrder } from './sync';
 
 /**
@@ -17,8 +17,11 @@ export async function importOrdersPage(tx: Tx, brandId: string, storeId: string,
   const [log] = await tx`insert into core.synchronization_logs (brand_id, integration, operation, status, details)
                           values (${brandId}, 'shopify', ${orderId ? 'order_fetch' : 'order_import'}, 'started', ${tx.json({ cursor, since } as never)}) returning id`;
   try {
+    await getAccessToken(tx, store); // also records the granted scopes
+    const [g] = await tx`select granted_scopes from core.stores where id = ${storeId}`;
+    const fields = orderFieldsGql((g!.granted_scopes as string[]) ?? []);
     if (orderId) {
-      const d = await graphql<{ order: Record<string, unknown> | null }>(tx, store, `query($id: ID!) { order(id: $id) { ${ORDER_FIELDS_GQL} } }`, { id: `gid://shopify/Order/${orderId}` });
+      const d = await graphql<{ order: Record<string, unknown> | null }>(tx, store, `query($id: ID!) { order(id: $id) { ${fields} } }`, { id: `gid://shopify/Order/${orderId}` });
       if (d.order) await upsertShopifyOrder(tx, brandId, storeId, orderFromGraphql(d.order));
       await tx`update core.synchronization_logs set status = 'succeeded', items_processed = ${d.order ? 1 : 0}, finished_at = now() where id = ${log!.id}`;
       return { imported: d.order ? 1 : 0 };
@@ -26,7 +29,7 @@ export async function importOrdersPage(tx: Tx, brandId: string, storeId: string,
     const query = since ? `updated_at:>='${since}'` : null;
     const d = await graphql<{ orders: { nodes: Record<string, unknown>[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } }>(tx, store, `
       query($after: String, $q: String) { orders(first: 25, after: $after, query: $q, sortKey: UPDATED_AT) {
-        nodes { ${ORDER_FIELDS_GQL} } pageInfo { hasNextPage endCursor } } }`, { after: cursor, q: query });
+        nodes { ${fields} } pageInfo { hasNextPage endCursor } } }`, { after: cursor, q: query });
     let ok = 0, failed = 0;
     for (const node of d.orders.nodes) {
       try {
@@ -35,11 +38,14 @@ export async function importOrdersPage(tx: Tx, brandId: string, storeId: string,
       } catch { failed++; }
     }
     if (d.orders.pageInfo.hasNextPage) {
-      await enqueue(tx, 'shopify.import_orders', { storeId, cursor: d.orders.pageInfo.endCursor, since }, { brandId, idempotencyKey: `import:${storeId}:${d.orders.pageInfo.endCursor}`, priority: 120 });
+      await enqueue(tx, 'shopify.import_orders', { storeId, cursor: d.orders.pageInfo.endCursor, since }, { brandId, idempotencyKey: `import:${storeId}:${since}:${d.orders.pageInfo.endCursor}`, priority: 120 });
     } else {
       await tx`update core.stores set last_order_sync_at = now() where id = ${storeId}`;
+      if (ok) await enqueue(tx, 'customers.sync', {}, { brandId, idempotencyKey: `customers:${log!.id}`, priority: 130 });
     }
-    await tx`update core.synchronization_logs set status = ${failed ? 'partial' : 'succeeded'}, items_processed = ${ok}, items_failed = ${failed}, finished_at = now() where id = ${log!.id}`;
+    // The 15-minute check usually finds nothing; don't fill the log with empty runs.
+    if (!d.orders.nodes.length) await tx`delete from core.synchronization_logs where id = ${log!.id}`;
+    else await tx`update core.synchronization_logs set status = ${failed ? 'partial' : 'succeeded'}, items_processed = ${ok}, items_failed = ${failed}, finished_at = now() where id = ${log!.id}`;
     return { imported: ok, failed, more: d.orders.pageInfo.hasNextPage };
   } catch (err) {
     await tx`update core.synchronization_logs set status = 'failed', message = ${(err as Error).message.slice(0, 500)}, finished_at = now() where id = ${log!.id}`;

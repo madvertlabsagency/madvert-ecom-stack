@@ -12,10 +12,13 @@ export class ShopifyError extends Error {
   constructor(message: string, public readonly status?: number, public readonly retryable = false) { super(message); }
 }
 
-function cfg() {
-  const id = process.env.SHOPIFY_CLIENT_ID;
-  const secret = process.env.SHOPIFY_CLIENT_SECRET;
-  if (!id || !secret) throw new ShopifyError('SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET are not configured');
+/** App credentials: the store's own (saved encrypted on the Connections page) or the server-wide ones. */
+async function cfg(tx: Tx, storeId: string) {
+  const rows = await tx`select name, ciphertext from core.integration_secrets where owner_kind = 'store' and owner_id = ${storeId} and name in ('client_id', 'client_secret')`;
+  const own = Object.fromEntries(rows.map((r) => [r.name, decrypt(r.ciphertext)]));
+  const id = own.client_id ?? process.env.SHOPIFY_CLIENT_ID;
+  const secret = own.client_secret ?? process.env.SHOPIFY_CLIENT_SECRET;
+  if (!id || !secret) throw new ShopifyError('Add the Shopify Client ID and Client secret on the Connections page first');
   return { id, secret };
 }
 const base = (shop: string) => process.env.SHOPIFY_API_BASE_OVERRIDE ?? `https://${shop}`;
@@ -28,7 +31,7 @@ export async function getAccessToken(tx: Tx, store: StoreRow, force = false): Pr
     if (s) return decrypt(s.ciphertext);
   }
   if (store.auth_mode !== 'client_credentials') throw new ShopifyError('Store needs to be re-authorized (authorization code grant)');
-  const { id, secret } = cfg();
+  const { id, secret } = await cfg(tx, store.id);
   const res = await fetch(`${base(store.shop_domain)}/admin/oauth/access_token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },

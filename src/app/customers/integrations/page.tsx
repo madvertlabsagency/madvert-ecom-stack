@@ -38,13 +38,13 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
       <Section title="Connections">
         <Table><thead><tr><Th>Integration</Th><Th>Status</Th><Th>Details</Th></tr></thead>
           <tbody>
-            {row('Shopify (shared)', r.store ? (r.store.status === 'verified' ? 'connected' : r.store.status) : 'not_connected', r.store ? `${r.store.shop_domain}${r.store.verified_at ? ` · verified ${new Date(r.store.verified_at).toISOString().slice(0, 10)}` : ''}. Customer and abandoned-checkout import needs extra scopes and Shopify protected customer data approval (see docs/engage/ENGAGE_ARCHITECTURE.md); not requested yet.` : 'Connect the store in Logistics › Integrations.')}
+            {row('Shopify (shared)', r.store ? (r.store.status === 'verified' ? 'connected' : r.store.status) : 'not_connected', r.store ? `${r.store.shop_domain}${r.store.verified_at ? ` · verified ${new Date(r.store.verified_at).toISOString().slice(0, 10)}` : ''}. Customer and abandoned-checkout import needs extra scopes and Shopify protected customer data approval (see docs/engage/ENGAGE_ARCHITECTURE.md); not requested yet.` : 'Connect the store on the Connections page.')}
             {row('Madvert Track (orders, deliveries)', 'connected', 'Same database. Read-only contract engage.commerce.v1.')}
             {row('Madvert Growth (CAC)', r.growth ? 'connected' : 'not_set_up', r.growth ? 'Read-only: CAC from Growth’s own engine.' : 'Set up Marketing to see CAC and LTV:CAC.')}
             {row('Madvert Profit (costs)', r.profit ? 'connected' : 'not_set_up', 'Lifetime contribution per customer is not calculated yet (Phase 6).')}
-            {r.conns.map((c) => row(`${c.kind === 'whatsapp' ? 'WhatsApp Business' : 'Email provider'}: ${c.label ?? ''}`, c.status === 'verified' ? 'connected' : c.status, c.last_error ?? 'Shared with Madvert Track notifications.'))}
+            {r.conns.map((c) => row(`${c.kind === 'whatsapp' ? 'WhatsApp Business' : 'Email provider'}: ${c.label ?? ''}`, c.status === 'verified' ? 'connected' : c.status, c.last_error ?? 'Read-only account check. Emails are sent by the provider’s own flows, never from here.'))}
             {!r.conns.some((c) => c.kind === 'whatsapp') && row('WhatsApp Business', 'not_connected', 'Phase 3. Will reuse Track’s notification connection; messaging stays off until templates, consent and a live test are verified (WHATSAPP_SETUP.md).')}
-            {!r.conns.some((c) => c.kind === 'email') && row('Email marketing provider', 'not_connected', 'Phase 3. The platform in use (Shopify Messaging, Klaviyo, Omnisend, Brevo, Mailchimp) has not been confirmed yet (EMAIL_PROVIDER_SETUP.md).')}
+            {!r.conns.some((c) => c.kind === 'email') && row('Email marketing provider', 'not_connected', 'Phase 3. Connect Klaviyo on the Connections page.')}
             {row('Google Sheets', 'not_connected', 'Phase 7: “Customer Growth Master” will reuse the ERP Sheets service. Use the Export center meanwhile.')}
             {row('Anthropic API (AI assistance)', 'not_connected', 'Phase 5. Engage works fully without AI.')}
           </tbody></Table>

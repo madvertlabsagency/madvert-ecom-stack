@@ -162,11 +162,28 @@ export async function refreshShipment(tx: Tx, brandId: string, shipmentId: strin
   return `${s.provider_code}: ${applied} applied`;
 }
 
+/** Pulls what changed in Shopify and InstaWorld since the last run, so orders stay current without webhooks. */
+export async function queueImports(tx: Tx, brandId: string): Promise<number> {
+  const slot = Math.floor(Date.now() / 900_000);
+  let n = 0;
+  if ((await ruleOn(tx, brandId, 'import_shopify_orders')).on) {
+    for (const s of await tx`select id, last_order_sync_at from core.stores where brand_id = ${brandId} and status = 'verified'`) {
+      const since = new Date(s.last_order_sync_at ? new Date(s.last_order_sync_at).getTime() - 3600_000 : Date.now() - 60 * 86400_000).toISOString();
+      if (await enqueue(tx, 'shopify.import_orders', { storeId: s.id, cursor: null, since }, { brandId, idempotencyKey: `import:${s.id}:slot:${slot}`, maxAttempts: 3 })) n++;
+    }
+  }
+  for (const c of await tx`select id from track.courier_connections where brand_id = ${brandId} and provider_code = 'instaworld' and status = 'verified'`) {
+    if (await enqueue(tx, 'insta.sync', { connectionId: c.id }, { brandId, idempotencyKey: `insta:${c.id}:slot:${slot}`, priority: 130, maxAttempts: 3 })) n++;
+  }
+  return n;
+}
+
 /** Scheduled sweep (every 15 minutes): SLA alerts, stale tracking, COD overdue, refresh scheduling, retention. */
 export async function sweep(tx: Tx): Promise<Record<string, number>> {
-  const counts = { refreshQueued: 0, slaAlerts: 0, staleAlerts: 0, codUpdated: 0 };
+  const counts = { importsQueued: 0, refreshQueued: 0, slaAlerts: 0, staleAlerts: 0, codUpdated: 0 };
   const brands = await tx`select id from core.brands where automations_paused = false`;
   for (const { id: brandId } of brands) {
+    counts.importsQueued += await queueImports(tx, brandId);
     // Rule 8: stale tracking -> schedule refresh (and flag after 2x the threshold).
     const stale = await ruleOn(tx, brandId, 'refresh_stale_tracking');
     if (stale.on) {

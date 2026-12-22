@@ -8,5 +8,5 @@ const ICONS: Record<string, LucideIcon> = {
 /** An app's icon on its own colour. The colour comes from `data-app` (globals.css). */
 export function AppIcon({ app, className }: { app: string; className?: string }) {
   const Icon = ICONS[app] ?? LayoutDashboard;
-  return <span data-app={app} aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-xl bg-(--app-accent) text-white', className)}><Icon className="size-[55%]" strokeWidth={2} /></span>;
+  return <span data-app={app} aria-hidden className={cn('grid size-9 shrink-0 place-items-center rounded-xl fill-accent shadow-sm', className)}><Icon className="size-[55%]" strokeWidth={2} /></span>;
 }

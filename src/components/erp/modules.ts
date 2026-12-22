@@ -25,6 +25,7 @@ export const LIVE_APPS = ERP_MODULES.filter((m) => m.status === 'live') as LiveA
 
 /** Company-wide pages shared by every app. */
 export const COMPANY_LINKS = [
+  { label: 'Connections', href: '/connections' },
   { label: 'Brands', href: '/brands' },
   { label: 'Team and permissions', href: '/team' },
   { label: 'Audit logs', href: '/audit' },

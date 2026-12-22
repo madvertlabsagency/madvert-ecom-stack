@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { afterSignIn, LIVE_APPS } from '@/components/erp/modules';
+import { activeHref } from '@/components/erp/nav-links';
 
 describe('Madvert apps', () => {
   it('gives every live app its own name, address and colour', () => {
@@ -18,5 +19,19 @@ describe('Madvert apps', () => {
     expect(afterSignIn('')).toBe('/apps');
     expect(afterSignIn('/profit/reports')).toBe('/profit/reports');
     for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example']) expect(afterSignIn(bad)).toBe('/apps');
+  });
+});
+
+describe('left menu', () => {
+  const hrefs = ['/profit', '/profit/reports', '/shipments', '/shipments?view=delivered', '/profit#x'];
+  it('marks the open page, or the closest parent page', () => {
+    expect(activeHref(hrefs, '/profit', '/profit', '')).toBe('/profit');
+    expect(activeHref(hrefs, '/profit', '/shipments', 'view=delivered')).toBe('/shipments?view=delivered');
+    expect(activeHref(hrefs, '/profit', '/shipments', 'view=other')).toBe('/shipments');
+    expect(activeHref(hrefs, '/profit', '/profit/reports/2026', '')).toBe('/profit/reports');
+  });
+  it('marks nothing rather than the home page for a page outside the menu', () => {
+    expect(activeHref(hrefs, '/profit', '/profit/other', '')).toBeNull();
+    expect(activeHref(hrefs, '/profit', '/shipments-old', '')).toBeNull();
   });
 });
