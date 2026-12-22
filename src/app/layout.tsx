@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Madvert Track', template: '%s · Madvert Track' },
-  description: 'Shipment tracking and logistics intelligence by Madvert Labs',
+  title: { default: 'Madvert', template: '%s · Madvert' },
+  description: 'Madvert apps by Madvert Labs',
+  icons: { icon: '/brand/earthly-elementals-mark.png' },
   robots: { index: false, follow: false },
 };
 
-const themeScript = `try{if(localStorage.getItem('mt-theme')==='dark'||(!localStorage.getItem('mt-theme')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
+const themeScript = `try{if(localStorage.getItem('mt-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

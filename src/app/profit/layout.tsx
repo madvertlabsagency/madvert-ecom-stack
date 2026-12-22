@@ -7,7 +7,7 @@ export const metadata = { title: { default: 'Madvert Profit', template: '%s · M
 export default async function ProfitLayout({ children }: { children: React.ReactNode }) {
   const staff = await requireStaff();
   return (
-    <ErpShell staff={staff} module="finance" title="Madvert Profit" tagline="Financial intelligence for modern eCommerce" nav={PROFIT_NAV} quick={QUICK_ACTIONS}
+    <ErpShell staff={staff} module="finance" title="Madvert Profit" tagline="Finance and bookkeeping" nav={PROFIT_NAV} quick={QUICK_ACTIONS}
       search={{ action: '/profit/transactions', placeholder: 'Search transactions, vendors, references' }}>
       {children}
     </ErpShell>

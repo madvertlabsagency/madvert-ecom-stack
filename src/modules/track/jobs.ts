@@ -8,6 +8,11 @@ import { applyShopifyFulfillmentEvent, upsertShopifyOrder } from './shopify/sync
 import { fulfillmentFromRest, orderFromRest } from './shopify/mapping';
 import { importOrdersPage } from './shopify/importer';
 import { adapterFor } from './couriers/registry';
+import { syncInsta } from './couriers/instaworld';
+import { syncKlaviyo } from '@/modules/erp/connections';
+import { syncShopifySales } from '@/modules/profit/shopify';
+import { syncOrderStock } from '@/modules/supply/orders';
+import { syncFromTrack } from '@/modules/engage/sync';
 import type { Status } from './status';
 
 type Handler = (tx: Tx, payload: any, job: { id: number; brand_id: string | null; attempts: number }) => Promise<unknown>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -19,8 +24,27 @@ export const HANDLERS: Record<string, Handler> = {
   'shopify.writeback': (tx, p, j) => writeBackTrackingUrl(tx, j.brand_id!, p.shipmentId),
   'shopify.import_orders': (tx, p, j) => importOrdersPage(tx, j.brand_id!, p.storeId, p.cursor ?? null, p.since ?? null, p.orderId),
   'tracking.refresh': (tx, p, j) => refreshShipment(tx, j.brand_id!, p.shipmentId),
+  'insta.sync': (tx, p, j) => syncInsta(tx, j.brand_id!, p.connectionId),
+  'klaviyo.sync': (tx, p, j) => syncKlaviyo(tx, j.brand_id!, p.connectionId),
+  'customers.sync': (tx, _p, j) => syncCustomers(tx, j.brand_id!),
+  'profit.shopify_sales': (tx, _p, j) => bookSales(tx, j.brand_id!),
+  'supply.order_stock': (tx, _p, j) => orderStock(tx, j.brand_id!),
   'automation.sweep': (tx) => sweep(tx),
 };
+
+/** New orders reach the Customers app through its own sync, once that app is set up for the brand. */
+async function syncCustomers(tx: Tx, brandId: string) {
+  const [s] = await tx`select s.is_demo, b.timezone from engage.settings s join core.brands b on b.id = s.brand_id where s.brand_id = ${brandId}`;
+  if (!s || s.is_demo) return 'skipped';
+  return syncFromTrack(tx, brandId, new Intl.DateTimeFormat('en-CA', { timeZone: s.timezone ?? 'Asia/Karachi' }).format(new Date()));
+}
+
+async function brandToday(tx: Tx, brandId: string) {
+  const [b] = await tx`select timezone from core.brands where id = ${brandId}`;
+  return new Intl.DateTimeFormat('en-CA', { timeZone: b?.timezone ?? 'Asia/Karachi' }).format(new Date());
+}
+const bookSales = async (tx: Tx, brandId: string) => syncShopifySales(tx, brandId, await brandToday(tx, brandId));
+const orderStock = async (tx: Tx, brandId: string) => syncOrderStock(tx, brandId, await brandToday(tx, brandId));
 
 /** Webhook rows are stored before we acknowledge Shopify; this job does the actual work. */
 export async function processWebhook(tx: Tx, webhookEventId: string): Promise<string> {

@@ -10,7 +10,8 @@
 | Approval queue for bills above a limit | Partly: bills can be saved as "waiting for approval" and approved; automatic limits not built | `service.ts` |
 | Supplier due-date reminders, overdue receivables alerts | Not built (Phase 2) | |
 | Daily briefing (yesterday's sales, spend, profit, money available) | Not built (Phase 2) | |
-| Shopify order/refund/payout import | Not built (Phase 3) | |
+| Shopify orders booked as sales every 15 minutes; edits, cancellations and late product costs correct the sale by reversal | Built | `shopify.ts`, job `profit.shopify_sales` |
+| Shopify payouts | Not built (Phase 3) | |
 | Track courier charges and COD settlements | Contract only (Phase 3) | MADVERT_TRACK_INTEGRATION.md |
 | Meta daily spend import | Not built (Phase 4) | |
 | Month-end close checklist | Manual close/reopen built; checklist not built | Accounts & periods |

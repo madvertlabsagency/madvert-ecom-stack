@@ -21,7 +21,7 @@ export function Flash({ sp }: { sp: Record<string, string | undefined> }) {
 export function Section({ title, description, children, action, id }: { title: string; description?: React.ReactNode; children: React.ReactNode; action?: React.ReactNode; id?: string }) {
   return (
     <Card className="mb-6" id={id}>
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 rounded-t-2xl border-b border-line head-tint px-5 py-4">
         <div><h2 className="text-sm font-bold">{title}</h2>{description && <p className="mt-0.5 max-w-3xl text-xs text-muted">{description}</p>}</div>{action}
       </div>
       {children}
@@ -30,7 +30,7 @@ export function Section({ title, description, children, action, id }: { title: s
 }
 export function Stat({ label, value, hint, href, tone }: { label: string; value: React.ReactNode; hint?: string; href?: string; tone?: 'bad' | 'warn' | 'ok' }) {
   const body = (
-    <Card className={cn('h-full p-4 transition-colors hover:border-electric', tone === 'bad' && 'border-red-300', tone === 'warn' && 'border-amber-300')}>
+    <Card className={cn('h-full p-4 lift', tone === 'bad' && 'border-red-300', tone === 'warn' && 'border-amber-300')}>
       <p className="text-xs font-semibold text-muted" title={hint}>{label}</p>
       <p className="mt-1 text-xl font-extrabold">{value}</p>
       {hint && <p className="mt-1 text-[11px] leading-snug text-muted">{hint}</p>}

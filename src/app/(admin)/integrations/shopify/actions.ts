@@ -1,4 +1,5 @@
 'use server';
+import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -39,7 +40,7 @@ export async function startImport(form: FormData) {
     await enqueue(tx, 'shopify.import_orders', { storeId: id, cursor: null, since }, { brandId: staff.brand.id, idempotencyKey: `import:${id}:start:${Date.now()}` });
     await audit(tx, { brandId: staff.brand.id, action: 'store.import_started', entityType: 'store', entityId: id, details: { days } });
   });
-  void runJobs('import-kick', 25_000, 3).catch(() => undefined);
+  after(() => runJobs('import-kick', 25_000, 3).catch(() => undefined));
   redirect('/integrations/shopify?ok=Import%20started');
 }
 

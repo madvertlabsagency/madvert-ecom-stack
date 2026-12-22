@@ -21,13 +21,13 @@ export default async function ShopifyPage({ searchParams }: { searchParams: Prom
                           where s.brand_id = ${staff.brand.id} and s.fulfillment_id is not null and s.tracking_number is not null and s.is_demo = false
                           order by s.created_at desc limit 20`,
   }));
-  const credsOk = Boolean(e.SHOPIFY_CLIENT_ID && e.SHOPIFY_CLIENT_SECRET);
+  const credsOk = Boolean(e.SHOPIFY_CLIENT_ID && e.SHOPIFY_CLIENT_SECRET) || stores.some((s) => s.status === 'verified');
   return (
     <>
       <PageHeader title="Shopify connections" description={`Admin GraphQL API ${e.SHOPIFY_API_VERSION}. Stores in the Madvert Labs Shopify organization connect with the client credentials grant; tokens last 24 hours and renew automatically.`} />
       {sp.ok && <Notice tone="ok">{sp.ok}</Notice>}
       {sp.err && <Notice tone="bad">{sp.err}</Notice>}
-      {!credsOk && <Notice tone="warn">SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET are not set on the server. Create the app in the Shopify Dev Dashboard (see docs/SHOPIFY_SETUP.md), then add them as Vercel environment variables.</Notice>}
+      {!credsOk && <Notice tone="warn">Shopify is not connected yet. Paste the app’s Client ID and Client secret on the <a className="font-semibold underline" href="/connections">Connections</a> page; it is tested and orders import right away.</Notice>}
       {stores.map((s) => (
         <Card key={s.id} className="mb-4">
           <CardHeader title={s.display_name ?? s.shop_domain} description={`${s.shop_domain} · verified ${fmtDate(s.verified_at, staff.brand.timezone)} · last import ${fmtDate(s.last_order_sync_at, staff.brand.timezone)}`} action={<ConnBadge status={s.status} />} />

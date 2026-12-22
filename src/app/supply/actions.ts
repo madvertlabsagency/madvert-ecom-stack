@@ -13,6 +13,7 @@ import * as cat from '@/modules/supply/catalog';
 import * as proc from '@/modules/supply/procurement';
 import * as ops from '@/modules/supply/operations';
 import * as prod from '@/modules/supply/production';
+import { setKit, setOrderStock } from '@/modules/supply/orders';
 import { seedDemo, resetDemo } from '@/modules/supply/demo';
 import { sendToProfit, refreshFinanceStatuses } from '@/modules/supply/finance';
 import { q } from '@/modules/supply/qty';
@@ -109,6 +110,22 @@ export async function grantRoleAction(f: F) {
     if (!u) throw new Error('That person is not a member of this organization. Invite them from Team first.');
     await tx`insert into supply.role_grants (brand_id, user_id, role, granted_by) values (${c.brandId}, ${u.id}, ${s(f, 'role')}, ${c.userId}) on conflict do nothing`;
   });
+}
+
+export async function orderStockAction(f: F) {
+  const on = s(f, 'mode') === 'on';
+  await run('configure', '/supply/settings', on ? 'Shopify orders now take stock' : 'Shopify orders no longer take stock', async (tx, c) => {
+    if (!on) return setOrderStock(tx, c, null);
+    const at = s(f, 'from');
+    if (!at) return setOrderStock(tx, c, new Date());
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(at)) throw new Error('Enter a date and time');
+    const [r] = await tx`select (${at}::timestamp at time zone coalesce(timezone, 'Asia/Karachi')) as at from core.brands where id = ${c.brandId}`;
+    return setOrderStock(tx, c, new Date(r!.at));
+  });
+}
+export async function kitAction(f: F) {
+  const parts = [...f.entries()].filter(([k, v]) => k.startsWith('part:') && String(v).trim() && Number(v) !== 0).map(([k, v]) => ({ itemId: k.slice(5), qty: String(v).trim() }));
+  await run('configure', '/supply/settings', 'Bundle contents saved', (tx, c) => setKit(tx, c, s(f, 'bundleId'), parts));
 }
 
 // ---------------------------------------------------------------------------

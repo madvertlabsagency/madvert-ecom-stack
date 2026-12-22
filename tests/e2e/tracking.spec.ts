@@ -192,7 +192,7 @@ test.describe.serial('Madvert Track end to end', () => {
   });
 
   test('dashboard reflects real data', async () => {
-    await page.goto(`${APP}/`);
+    await page.goto(`${APP}/track`);
     await expect(page.getByText(/Out for delivery/i).first()).toBeVisible();
     await page.goto(`${APP}/audit`);
     for (const a of ['organization.created', 'brand.created', 'store.verified', 'shipment.event_added', 'tracking.lookup_failed']) await expect(page.getByText(a).first()).toBeVisible();
