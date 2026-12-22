@@ -11,6 +11,7 @@ import { adapterFor } from './couriers/registry';
 import { syncInsta } from './couriers/instaworld';
 import { syncKlaviyo } from '@/modules/erp/connections';
 import { syncShopifySales } from '@/modules/profit/shopify';
+import { syncOrderStock } from '@/modules/supply/orders';
 import { syncFromTrack } from '@/modules/engage/sync';
 import type { Status } from './status';
 
@@ -27,6 +28,7 @@ export const HANDLERS: Record<string, Handler> = {
   'klaviyo.sync': (tx, p, j) => syncKlaviyo(tx, j.brand_id!, p.connectionId),
   'customers.sync': (tx, _p, j) => syncCustomers(tx, j.brand_id!),
   'profit.shopify_sales': (tx, _p, j) => bookSales(tx, j.brand_id!),
+  'supply.order_stock': (tx, _p, j) => orderStock(tx, j.brand_id!),
   'automation.sweep': (tx) => sweep(tx),
 };
 
@@ -37,10 +39,12 @@ async function syncCustomers(tx: Tx, brandId: string) {
   return syncFromTrack(tx, brandId, new Intl.DateTimeFormat('en-CA', { timeZone: s.timezone ?? 'Asia/Karachi' }).format(new Date()));
 }
 
-async function bookSales(tx: Tx, brandId: string) {
+async function brandToday(tx: Tx, brandId: string) {
   const [b] = await tx`select timezone from core.brands where id = ${brandId}`;
-  return syncShopifySales(tx, brandId, new Intl.DateTimeFormat('en-CA', { timeZone: b?.timezone ?? 'Asia/Karachi' }).format(new Date()));
+  return new Intl.DateTimeFormat('en-CA', { timeZone: b?.timezone ?? 'Asia/Karachi' }).format(new Date());
 }
+const bookSales = async (tx: Tx, brandId: string) => syncShopifySales(tx, brandId, await brandToday(tx, brandId));
+const orderStock = async (tx: Tx, brandId: string) => syncOrderStock(tx, brandId, await brandToday(tx, brandId));
 
 /** Webhook rows are stored before we acknowledge Shopify; this job does the actual work. */
 export async function processWebhook(tx: Tx, webhookEventId: string): Promise<string> {

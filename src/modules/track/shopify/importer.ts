@@ -44,6 +44,7 @@ export async function importOrdersPage(tx: Tx, brandId: string, storeId: string,
       if (ok) {
         await enqueue(tx, 'customers.sync', {}, { brandId, idempotencyKey: `customers:${log!.id}`, priority: 130 });
         await enqueue(tx, 'profit.shopify_sales', {}, { brandId, idempotencyKey: `sales:${log!.id}`, priority: 130 });
+        await enqueue(tx, 'supply.order_stock', {}, { brandId, idempotencyKey: `stock:${log!.id}`, priority: 130 });
       }
     }
     // The 15-minute check usually finds nothing; don't fill the log with empty runs.

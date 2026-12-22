@@ -182,6 +182,10 @@ export async function queueImports(tx: Tx, brandId: string): Promise<number> {
   for (const s of await tx`select 1 from profit.brand_settings where brand_id = ${brandId} and exists (select 1 from track.orders where brand_id = ${brandId} and source = 'shopify' and amounts is not null)`) {
     if (s && await enqueue(tx, 'profit.shopify_sales', {}, { brandId, idempotencyKey: `sales:${brandId}:slot:${slot}`, priority: 150, maxAttempts: 3 })) n++;
   }
+  // Also without new orders: a courier pickup turns reserved stock into shipped stock.
+  for (const s of await tx`select 1 from supply.settings where brand_id = ${brandId} and orders_from is not null and not is_demo`) {
+    if (s && await enqueue(tx, 'supply.order_stock', {}, { brandId, idempotencyKey: `stock:${brandId}:slot:${slot}`, priority: 150, maxAttempts: 3 })) n++;
+  }
   return n;
 }
 

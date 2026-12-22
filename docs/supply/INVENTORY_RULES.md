@@ -17,3 +17,7 @@
 10. **Units**: every item has a base unit (g, ml, pc). Purchase units (kg, l, carton, bundle) convert by fixed factors;
     pack units are defined per item in `item_units`.
 11. **Demo data** only ever lives in a brand flagged `is_demo`.
+12. **Shopify orders** (`orders.ts`): an order placed from `supply.settings.orders_from` on reserves its products (a bundle
+    through its kit BOM), leaves stock when dispatched, and is released when cancelled or edited before that. Goods that
+    come back after dispatch are inspected and added by a person. An order that cannot be handled (unknown product,
+    bundle without contents, not enough stock) changes nothing, is shown on the Supply home page and is tried again.

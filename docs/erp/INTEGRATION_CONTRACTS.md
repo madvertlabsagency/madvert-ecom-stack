@@ -15,7 +15,13 @@ the same transaction as the stock event, sent by a person with the `finance` cap
 Guarantees: each request is sent at most once (status check + Profit idempotency key); a failed send rolls back the whole transaction, so the request stays `pending`
 and the error is shown to the user; `refreshFinanceStatuses` reads bill/payment status back for display. Supply never marks anything paid.
 
-## Supply ↔ Shopify (designed, not built)
+## Track → Supply order stock (built)
+
+The job `supply.order_stock` (`src/modules/supply/orders.ts`, every 15 minutes and after each order import) reads imported Shopify
+orders and their shipments from Track and reserves, releases or ships stock in Supply. It writes only `supply.*`. Off until
+`supply.settings.orders_from` is set. Rules: docs/supply/INVENTORY_RULES.md, rule 12.
+
+## Supply → Shopify inventory push (designed, not built)
 
 Inventory sync will reuse the core Shopify connection. Only warehouses with `fulfillment_enabled` and a mapped
 Shopify location will push `available` quantities. Demo brands are excluded by design. Until built, the settings page
