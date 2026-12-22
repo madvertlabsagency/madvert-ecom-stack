@@ -73,3 +73,38 @@ Never shown: address, phone, email, payment, Insta claims or the courier's raw n
 - Limits: 60 per-parcel reads/min and 30 list calls/min per key; each parcel is cached for 2 minutes.
 - Unverified until the first real booking: the exact `ref_no` the Insta Shopify app stores. The tracking-number path
   does not depend on it.
+
+## Klaviyo: courier updates as events
+
+InstaWorld has no webhooks, so `/api/cron/insta-klaviyo` asks Insta every 30 minutes for shipments updated in the last
+2 hours (`GET /shipments?updated_since=`) and sends one Klaviyo event per shipment per status. The sync sends no
+messages itself. Your Klaviyo flows decide what gets sent.
+
+| Insta status | Klaviyo metric | Template |
+| --- | --- | --- |
+| PICKED_UP | Shipment Picked Up | (none yet) |
+| IN_TRANSIT | Shipment In Transit | T02 |
+| OUT_FOR_DELIVERY | Shipment Out for Delivery | T03 |
+| DELIVERY_ATTEMPT_FAILED | Shipment Delivery Failed | T03b |
+| DELIVERED | Shipment Delivered | T04 |
+
+Each event carries `unique_id = <tracking number>:<status>`. Klaviyo keeps only the first event with that id, so
+overlapping runs never send twice. Statuses older than 24 hours are skipped, which stops old orders from being
+emailed on the first run.
+
+Event properties: `order_number`, `tracking_number`, `courier`, `status`, `status_label`, `tracking_url` (a secure
+link to /pages/tracking), `item_count`, `first_item`, `brand`. The profile carries email, phone (+92…) and first name.
+No address or payment data is sent.
+
+Setup:
+1. Klaviyo → Settings → API keys → create a private key with **Events: Write** only.
+   In Vercel, add `KLAVIYO_PRIVATE_KEY` with that key.
+2. In Vercel, add `MT_STOREFRONT_URL=https://earthlyelementals.pk`.
+3. In Vercel, add `CRON_SECRET` (any long random string), then redeploy.
+4. GitHub → madvert-ecom-stack → Settings → Secrets and variables → Actions:
+   - add `TRACK_URL` = `https://madvert-ecom-stack.vercel.app`
+   - add `CRON_SECRET` = the same value as on Vercel.
+5. Actions → "Courier updates to Klaviyo" → Run workflow. The log shows counts only: scanned, sent and skipped.
+6. In Klaviyo, the metrics appear after their first event. Build each flow with the metric as its trigger and
+   `tracking_url` as the button link. Keep the flows in draft until a test send has been checked.
+   Then turn off Shopify's own "Out for delivery" and "Delivered" shipping notifications, so customers don't get both.
