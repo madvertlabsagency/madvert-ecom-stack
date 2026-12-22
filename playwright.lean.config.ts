@@ -10,6 +10,7 @@ const env = {
   MT_LEAN_SHOPS: JSON.stringify([{ shop: 'ee-e2e.myshopify.com', clientId: 'e2e-client-id', clientSecret: 'e2e-shopify-secret', brand: 'Earthly Elementals', instaApiKey: 'iw_e2e' }]),
   INSTA_API_BASE: `${HARNESS}/insta/v2`,
   SHOPIFY_CLIENT_SECRET: 'e2e-shopify-secret',
+  CRON_SECRET: 'e2e-cron-secret',
   SHOPIFY_API_BASE_OVERRIDE: HARNESS,
   THEME_DIR: process.env.THEME_DIR ?? '../earthlyelementalstheme',
   E2E_APP_URL: APP, E2E_SHOP: 'ee-e2e.myshopify.com', HARNESS_PORT: '3210',
