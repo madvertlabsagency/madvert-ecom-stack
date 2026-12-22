@@ -1,7 +1,7 @@
 import { requireStaff } from '@/core/auth';
 import { asUser } from '@/core/db';
 import { Badge, Button, Card, CardBody, CardHeader, Input, Label, Notice, PageHeader, Select, Table, Td, Th } from '@/components/ui';
-import { addDomain, createBrand, createOrganization, updateBrand, verifyDomain } from '../brand-actions';
+import { addDomain, createBrand, createOrganization, updateBrand, verifyDomain } from '@/app/(admin)/brand-actions';
 
 export const metadata = { title: 'Brand management' };
 

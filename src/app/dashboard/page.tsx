@@ -51,8 +51,8 @@ export default async function Executive() {
         <Table><tbody>{approvals.map((a) => <tr key={a.href}><Td><a className="text-electric" href={a.href}>{a.label}</a></Td></tr>)}{approvals.length === 0 && <tr><Td className="text-muted">Nothing is waiting for approval.</Td></tr>}</tbody></Table>
       </Section>
       {s.supply && s.supply.atRisk.length > 0 && <Section title="Stock risks"><Table><tbody>{s.supply.atRisk.map((r) => <tr key={r.sku}><Td>{r.sku}</Td><Td><StatusBadge s={r.status} /></Td><Td>{r.stockoutDate ? `Runs out ${r.stockoutDate}` : ''}</Td></tr>)}</tbody></Table></Section>}
-      <Section title="Departments" id="roadmap" description="One login, one database, one app. Planned departments are on the roadmap in docs/erp/MODULE_REGISTRY.md and are not shown as empty screens.">
-        <Table><tbody>{ERP_MODULES.filter((m) => m.key !== 'executive').map((m) => <tr key={m.key}><Td className="font-semibold">{m.status === 'live' ? <a className="text-electric" href={m.href}>{m.label}</a> : m.label}</Td><Td>{m.status === 'live' ? <Badge tone="ok">Live</Badge> : <Badge>Planned</Badge>}</Td><Td className="text-xs text-muted">{m.alias ? `${m.alias} → ${m.href}` : ''}</Td></tr>)}</tbody></Table>
+      <Section title="Apps" id="roadmap" description="One login and one database. Planned apps open here when they are ready.">
+        <Table><tbody>{ERP_MODULES.filter((m) => m.key !== 'executive').map((m) => <tr key={m.key}><Td className="font-semibold">{m.status === 'live' ? <a className="text-electric" href={m.href}>{m.name}</a> : m.label}</Td><Td>{m.status === 'live' ? <Badge tone="ok">Live</Badge> : <Badge>Planned</Badge>}</Td><Td className="text-xs text-muted">{m.alias ? `${m.alias} → ${m.href}` : ''}</Td></tr>)}</tbody></Table>
       </Section>
     </>
   );

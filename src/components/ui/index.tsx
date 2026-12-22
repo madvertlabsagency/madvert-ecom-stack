@@ -10,7 +10,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-navy text-white hover:bg-navy-2 dark:bg-electric dark:text-navy dark:hover:bg-cyan',
-        accent: 'bg-electric text-navy hover:bg-cyan',
+        accent: 'bg-electric text-white hover:bg-cyan dark:text-navy',
         outline: 'border border-line bg-surface hover:bg-canvas',
         ghost: 'hover:bg-canvas',
         danger: 'bg-bad text-white hover:opacity-90',

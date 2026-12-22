@@ -23,6 +23,18 @@
 :root { color-scheme: light; }
 .dark { color-scheme: dark; --color-surface: #0f1626; --color-canvas: #0A0F1C; --color-line: #1e293b; --color-ink: #e2e8f0; --color-muted: #94a3b8; }
 
+/* One colour per app (components/erp/modules.ts). Accents keep about 4.2:1 or better on both white and navy; --app-deep replaces navy. */
+[data-app] { --app-accent: #64748b; --app-deep: #131b2b; --app-deep-2: #22304a; --app-link: var(--app-accent); }
+[data-app="finance"] { --app-accent: #0B8A57; --app-deep: #06231A; --app-deep-2: #0c3a2b; }
+[data-app="supply"] { --app-accent: #C2600A; --app-deep: #27160A; --app-deep-2: #402511; }
+[data-app="marketing"] { --app-accent: #8557F0; --app-deep: #1A1236; --app-deep-2: #2b1f57; }
+[data-app="customers"] { --app-accent: #DB2C70; --app-deep: #2B0D1B; --app-deep-2: #47162d; }
+[data-app="research"] { --app-accent: #0C8590; --app-deep: #06232A; --app-deep-2: #0c3a44; }
+[data-app="logistics"] { --app-accent: #2F74E6; --app-deep: #0B1A38; --app-deep-2: #142b59; }
+[data-app="executive"], [data-app="company"] { --app-link: #2F74E6; }
+[data-app] { --color-electric: var(--app-link); --color-cyan: color-mix(in oklab, var(--app-link) 86%, black); --color-navy: var(--app-deep); --color-navy-2: var(--app-deep-2); }
+.dark [data-app] { --color-electric: color-mix(in oklab, var(--app-link) 72%, white); --color-cyan: color-mix(in oklab, var(--app-link) 55%, white); }
+
 html, body { background: var(--color-canvas); color: var(--color-ink); }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--color-electric); outline-offset: 2px; }

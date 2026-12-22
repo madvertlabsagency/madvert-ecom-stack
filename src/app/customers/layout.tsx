@@ -10,7 +10,7 @@ export default async function EngageLayout({ children }: { children: React.React
   const staff = await requireStaff();
   const [st] = staff.brand ? await asUser(staff.userId, (tx) => tx`select is_demo, automation_emergency_stop from engage.settings where brand_id = ${staff.brand!.id}`) : [];
   return (
-    <ErpShell staff={staff} module="customers" title="Madvert Engage" tagline="Turn Customers Into Relationships." nav={ENGAGE_NAV} quick={QUICK_ACTIONS}
+    <ErpShell staff={staff} module="customers" title="Madvert Engage" tagline="Customers and support" nav={ENGAGE_NAV} quick={QUICK_ACTIONS}
       search={{ action: '/customers/list', placeholder: 'Search customers by name, code, city, tag or order number' }}
       banner={<>{st?.is_demo ? <div className="bg-fuchsia-600 px-4 py-1.5 text-center text-xs font-semibold text-white">{DEMO_NOTICE}</div> : null}
         {st?.automation_emergency_stop ? <div className="bg-red-600 px-4 py-1.5 text-center text-xs font-semibold text-white">Emergency stop is on: no customer automation may run.</div> : null}</>}>

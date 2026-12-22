@@ -16,7 +16,7 @@ const config: NextConfig = {
     return [
       { source: '/finance', destination: '/profit', permanent: false },
       { source: '/finance/:path*', destination: '/profit/:path*', permanent: false },
-      { source: '/logistics', destination: '/', permanent: false },
+      { source: '/logistics', destination: '/track', permanent: false },
       { source: '/inventory', destination: '/supply/inventory', permanent: false },
       { source: '/growth', destination: '/marketing', permanent: false },
       { source: '/growth/:path*', destination: '/marketing/:path*', permanent: false },

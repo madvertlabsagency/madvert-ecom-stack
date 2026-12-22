@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Madvert Track', template: '%s · Madvert Track' },
-  description: 'Shipment tracking and logistics intelligence by Madvert Labs',
+  title: { default: 'Madvert', template: '%s · Madvert' },
+  description: 'Madvert apps by Madvert Labs',
   robots: { index: false, follow: false },
 };
 
