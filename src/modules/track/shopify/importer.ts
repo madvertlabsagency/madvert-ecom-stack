@@ -41,7 +41,10 @@ export async function importOrdersPage(tx: Tx, brandId: string, storeId: string,
       await enqueue(tx, 'shopify.import_orders', { storeId, cursor: d.orders.pageInfo.endCursor, since }, { brandId, idempotencyKey: `import:${storeId}:${since}:${d.orders.pageInfo.endCursor}`, priority: 120 });
     } else {
       await tx`update core.stores set last_order_sync_at = now() where id = ${storeId}`;
-      if (ok) await enqueue(tx, 'customers.sync', {}, { brandId, idempotencyKey: `customers:${log!.id}`, priority: 130 });
+      if (ok) {
+        await enqueue(tx, 'customers.sync', {}, { brandId, idempotencyKey: `customers:${log!.id}`, priority: 130 });
+        await enqueue(tx, 'profit.shopify_sales', {}, { brandId, idempotencyKey: `sales:${log!.id}`, priority: 130 });
+      }
     }
     // The 15-minute check usually finds nothing; don't fill the log with empty runs.
     if (!d.orders.nodes.length) await tx`delete from core.synchronization_logs where id = ${log!.id}`;

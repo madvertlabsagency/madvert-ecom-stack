@@ -178,6 +178,10 @@ export async function queueImports(tx: Tx, brandId: string): Promise<number> {
   for (const c of await tx`select id from core.integration_connections where brand_id = ${brandId} and provider = 'klaviyo' and status = 'verified'`) {
     if (await enqueue(tx, 'klaviyo.sync', { connectionId: c.id }, { brandId, idempotencyKey: `klaviyo:${c.id}:slot:${slot}`, priority: 140, maxAttempts: 3 })) n++;
   }
+  // Also without new orders: a product cost entered since the last run completes the sales that were waiting for it.
+  for (const s of await tx`select 1 from profit.brand_settings where brand_id = ${brandId} and exists (select 1 from track.orders where brand_id = ${brandId} and source = 'shopify' and amounts is not null)`) {
+    if (s && await enqueue(tx, 'profit.shopify_sales', {}, { brandId, idempotencyKey: `sales:${brandId}:slot:${slot}`, priority: 150, maxAttempts: 3 })) n++;
+  }
   return n;
 }
 

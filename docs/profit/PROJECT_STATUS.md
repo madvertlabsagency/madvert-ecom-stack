@@ -21,5 +21,5 @@
 ## Next
 
 - Phase 2 remainder: Sheets summary tabs, Drive archive, pricing calculator, AI Advisor, daily briefing, reminders.
-- Phase 3: Shopify import, Track courier/COD contract, bank statement import and reconciliation.
+- Phase 3: Shopify payouts, Track courier/COD contract, bank statement import and reconciliation.
 - Phase 4: Meta and Google Ads spend. Phase 5: forecasting, budgets, health score.

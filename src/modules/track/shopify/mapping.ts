@@ -2,6 +2,7 @@
  * Shopify order/fulfillment payloads -> one internal shape.
  * Webhooks deliver REST-style JSON; the importer uses GraphQL Admin API 2026-10. Both map here.
  */
+import type { OrderAmounts } from '@/modules/profit/shopify';
 import { emailHash, phoneHash, phoneLast4 } from '@/core/crypto';
 
 export interface TrackingRef { company: string | null; number: string; url: string | null }
@@ -37,6 +38,8 @@ export interface OrderInput {
   updatedAt: string | null;
   items: { externalId: string; productId: string | null; variantId: string | null; title: string; variantTitle: string | null; quantity: number; imageUrl: string | null }[];
   fulfillments: FulfillmentInput[];
+  /** Money breakdown for Madvert Profit (current quantities). Only the GraphQL import fills it. */
+  amounts?: OrderAmounts | null;
 }
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -98,6 +101,20 @@ export function orderFromRest(o: J): OrderInput {
   };
 }
 
+const money = (v: J | null | undefined): string | null => str(v?.shopMoney?.amount);
+
+function amountsFromGraphql(o: J): OrderAmounts | null {
+  const total = money(o.currentTotalPriceSet), shipping = money(o.currentShippingPriceSet);
+  if (total === null || shipping === null) return null;
+  return {
+    total, shipping, tax: money(o.currentTotalTaxSet) ?? '0', taxesIncluded: Boolean(o.taxesIncluded),
+    lines: (o.lineItems?.nodes ?? []).map((l: J) => ({
+      title: String(l.title), sku: str(l.sku), variantId: gidTail(l.variant?.id), quantity: Number(l.currentQuantity ?? l.quantity ?? 0),
+      unitPrice: money(l.originalUnitPriceSet) ?? '0', discountedUnitPrice: money(l.discountedUnitPriceAfterAllDiscountsSet) ?? money(l.originalUnitPriceSet) ?? '0',
+    })),
+  };
+}
+
 export function orderFromGraphql(o: J): OrderInput {
   const ship = o.shippingAddress ?? {};
   return {
@@ -134,6 +151,7 @@ export function orderFromGraphql(o: J): OrderInput {
       createdAt: str(f.createdAt),
       updatedAt: str(f.updatedAt),
     })),
+    amounts: amountsFromGraphql(o),
   };
 }
 
@@ -154,10 +172,10 @@ export const orderFieldsGql = (scopes: string[]) => {
   return `
   id name createdAt updatedAt cancelledAt closedAt email phone
   displayFinancialStatus displayFulfillmentStatus currencyCode paymentGatewayNames
-  currentTotalPriceSet { shopMoney { amount } }
+  currentTotalPriceSet { shopMoney { amount } } currentShippingPriceSet { shopMoney { amount } } currentTotalTaxSet { shopMoney { amount } } taxesIncluded
   ${can('customers') ? 'customer { id firstName }' : ''}
   shippingAddress { firstName city province countryCodeV2 phone }
-  lineItems(first: 50) { nodes { id title variantTitle quantity ${can('products') ? 'product { id } variant { id }' : ''} image { url } } }
+  lineItems(first: 50) { nodes { id title variantTitle quantity currentQuantity sku originalUnitPriceSet { shopMoney { amount } } discountedUnitPriceAfterAllDiscountsSet { shopMoney { amount } } ${can('products') ? 'product { id } variant { id }' : ''} image { url } } }
   fulfillments(first: 20) { id name status displayStatus createdAt updatedAt estimatedDeliveryAt trackingInfo(first: 10) { company number url } }
 `;
 };

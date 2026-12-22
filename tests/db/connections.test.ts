@@ -16,8 +16,8 @@ const shop = `ee-conn-${Date.now()}.myshopify.com`;
 const INSTA = 'iw_good_key', KLAV = 'pk_good_key', SECRET = 'own-secret';
 
 const order = (n: number) => ({ id: `gid://shopify/Order/${n}`, name: `#${n}`, createdAt: '2026-12-05T10:00:00Z', updatedAt: '2026-12-05T11:00:00Z', email: 'b@example.com', phone: null,
-  displayFinancialStatus: 'PENDING', displayFulfillmentStatus: 'UNFULFILLED', currencyCode: 'PKR', paymentGatewayNames: [], currentTotalPriceSet: { shopMoney: { amount: '2999.00' } },
-  shippingAddress: { firstName: 'B', city: 'Karachi', countryCodeV2: 'PK' }, lineItems: { nodes: [{ id: `gid://shopify/LineItem/${n}1`, title: 'Resin', quantity: 1 }] }, fulfillments: [] });
+  displayFinancialStatus: 'PENDING', displayFulfillmentStatus: 'UNFULFILLED', currencyCode: 'PKR', paymentGatewayNames: [], currentTotalPriceSet: { shopMoney: { amount: '3199.0' } }, currentShippingPriceSet: { shopMoney: { amount: '200.0' } }, currentTotalTaxSet: { shopMoney: { amount: '0.0' } }, taxesIncluded: false,
+  shippingAddress: { firstName: 'B', city: 'Karachi', countryCodeV2: 'PK' }, lineItems: { nodes: [{ id: `gid://shopify/LineItem/${n}1`, title: 'Resin', quantity: 1, currentQuantity: 1, sku: 'EE-R', originalUnitPriceSet: { shopMoney: { amount: '2999.0' } }, discountedUnitPriceAfterAllDiscountsSet: { shopMoney: { amount: '2999.0' } } }] }, fulfillments: [] });
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -90,6 +90,9 @@ describe('Connections', () => {
   it('imports orders with only read_orders granted', async () => {
     const [st] = await asSystem((tx) => tx`select id from core.stores where shop_domain = ${shop}`);
     expect(await asSystem((tx) => importOrdersPage(tx, T.brandId, st!.id, null, '2026-12-01T00:00:00Z'))).toMatchObject({ imported: 1, failed: 0 });
+    const [o] = await asSystem((tx) => tx`select amounts from track.orders where brand_id = ${T.brandId} and order_number = '#7001'`);
+    expect(o!.amounts).toEqual({ total: '3199.0', shipping: '200.0', tax: '0.0', taxesIncluded: false, lines: [{ title: 'Resin', sku: 'EE-R', variantId: null, quantity: 1, unitPrice: '2999.0', discountedUnitPrice: '2999.0' }] });
+    expect(await asSystem((tx) => tx`select 1 from core.background_jobs where brand_id = ${T.brandId} and type = 'profit.shopify_sales'`)).toHaveLength(1);
   });
   it('connects InstaWorld, links its parcel by order number and reads the tracking history', async () => {
     await expect(asSystem((tx) => connectInsta(tx, T.brandId, 'v1-location-key'))).rejects.toThrow(/iw_/);

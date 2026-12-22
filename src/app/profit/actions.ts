@@ -234,6 +234,16 @@ export async function closeBooksAction(f: F) {
   await run('/profit/settings', f.get('reopen') ? 'Period reopened' : 'Books closed', (tx, ctx) => svc.closeBooks(tx, ctx, f.get('reopen') ? (opt(f, 'through')) : s(f, 'through'), s(f, 'reason') || 'No reason given'));
 }
 
+export async function saveCostEstimates(f: F) {
+  await run('/profit/settings', 'Typical costs saved', async (tx, ctx) => {
+    const v = (k: string) => { const t = s(f, k); if (!t) return null; const n = parseMoney(t); if (n < 0) throw new Error('A cost cannot be negative'); return n; };
+    const e = { courierLowMinor: v('courierLow'), courierHighMinor: v('courierHigh'), adsPerOrderMinor: v('adsPerOrder'), teamMonthlyMinor: v('teamMonthly') };
+    if (e.courierLowMinor !== null && e.courierHighMinor !== null && e.courierLowMinor > e.courierHighMinor) throw new Error('The lowest courier rate is more than the highest');
+    await tx`update profit.brand_settings set cost_estimates = ${tx.json(e as never)}, updated_at = now() where brand_id = ${ctx.brandId}`;
+    await audit(tx, { brandId: ctx.brandId, actorUserId: ctx.userId, action: 'profit.cost_estimates.saved', details: e });
+  });
+}
+
 export async function saveFinanceSettings(f: F) {
   await run('/profit/settings', 'Settings saved', async (tx, ctx) => {
     const fy = z.coerce.number().int().min(1).max(12).parse(s(f, 'fy'));
