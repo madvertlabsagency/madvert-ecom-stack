@@ -7,7 +7,7 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
 | Part | Where |
 |---|---|
 | Form | Theme: `snippets/cod-form.liquid`, `assets/cod-form.css`, `assets/cod-form.js`, setting group "COD order form" |
-| Form source | `storefront/cod-form/` in this repository (copied into the theme; `layout/theme.liquid` renders the snippet when the setting is on) |
+| Form source | `storefront/cod-form/` in this repository (copied into the theme's `assets/` and `snippets/`, with the `cod-pack-*.webp` pictures; `layout/theme.liquid` renders the snippet when the setting is on) |
 | Server | `src/modules/track/lean/cod.ts`, through the App Proxy: `/apps/track/cod/{start,code,order}` |
 | Tests | `tests/unit/cod.test.ts` |
 
@@ -35,7 +35,8 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
   orders that used the code; cancelled orders give it back. The phone check covers the latest 250 orders with the code.
 - Multi-pack offers are set in `OFFERS` (cod.ts): 2 pieces 10% off, 3 or more 15% off, for Resin and Gummies. The form gets
   them from `cod/start`. Prices are whole rupees. `CODE_ON_OFFERS` says whether a
-  code also comes off multi-pack pieces (now: no; the code then stays unused). The order carries an `offer` attribute.
+  code also comes off multi-pack pieces (now: yes, after the offer). One code per order: the form keeps `SHILAJIT10` when
+  another code is entered too. The order carries an `offer` attribute.
   Shopify's own checkout does not know these offers, so a customer sent there pays the normal price.
 - The app can read only the last 60 days of orders, so a code used longer ago than that is not seen.
 - Delivery is free (`SHIPPING_MINOR`). Change it here and in the form if the store's rate changes.

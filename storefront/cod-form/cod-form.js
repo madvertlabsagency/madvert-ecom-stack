@@ -8,7 +8,7 @@
   var $ = function (s) { return dlg.querySelector(s); };
   var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || '/';
   var API = '/apps/track/cod/';
-  var MAX = 5, RECOMMENDED = 2;
+  var MAX = 5, RECOMMENDED = 2, MAIN_CODE = 'SHILAJIT10';   // one code per order; the main code wins
   var products = {};
   try { products = JSON.parse(document.getElementById('CodProducts').textContent); } catch (e) { return; }
   var form = $('[data-cod-form]'), done = $('[data-cod-done]'), go = $('[data-cod-go]'), goText = $('[data-cod-go-text]'), alertBox = $('[data-cod-alert]');
@@ -66,16 +66,16 @@
   }
   /* 1, 2 or 3 packs, as radio buttons */
   function renderPacks(box, it) {
-    var head = el('div', 'cod__item cod__item--one'); var img = el('img'); img.alt = ''; img.width = 64; img.height = 64; if (it.i) img.src = it.i;
-    head.appendChild(img); head.appendChild(el('div', 'cod__name', it.t)); box.appendChild(head);
+    box.appendChild(el('p', 'cod__name cod__name--one', it.t));
     var set = el('fieldset', 'cod__packs'); set.appendChild(el('legend', '', 'Choose your pack'));
     [1, 2, 3].forEach(function (q) {
       var u = unit(it, q), lab = el('label', 'cod__pack'), input = el('input');
       input.type = 'radio'; input.name = 'pack'; input.value = q; input.checked = it.q === q; lab.appendChild(input);
-      var main = el('span', 'cod__pack-main'), name = el('span', 'cod__pack-name', it.u[q - 1]);
-      if (u < it.c) name.appendChild(el('em', '', 'Save ' + Math.round((it.c - u) * 100 / it.c) + '%'));
-      main.appendChild(name); main.appendChild(el('span', 'cod__pack-sub', it.s[q - 1])); lab.appendChild(main);
-      var price = el('span', 'cod__price', money(u * q)); if (u < it.c) price.appendChild(el('s', '', money(it.c * q))); lab.appendChild(price);
+      var pic = el('span', 'cod__pic'), img = el('img'); img.alt = ''; img.width = 280; img.height = 240; img.src = (it.m && it.m[q - 1]) || it.i; pic.appendChild(img);
+      if (u < it.c) pic.appendChild(el('em', 'cod__ribbon', Math.round((it.c - u) * 100 / it.c) + '% OFF')); lab.appendChild(pic);
+      var main = el('span', 'cod__pack-main');
+      main.appendChild(el('span', 'cod__pack-name', it.u[q - 1])); main.appendChild(el('span', 'cod__pack-sub', it.s[q - 1]));
+      var price = el('span', 'cod__price', money(u * q)); if (u < it.c) price.appendChild(el('s', '', money(it.c * q))); main.appendChild(price); lab.appendChild(main);
       if (q === RECOMMENDED && u < it.c) { lab.classList.add('is-best'); lab.appendChild(el('span', 'cod__best', 'Most recommended')); }
       set.appendChild(lab);
     });
@@ -87,8 +87,8 @@
     $('[data-cod-offer-row]').hidden = !off; $('[data-cod-offer]').textContent = '−' + money(off);
     $('[data-cod-discount-row]').hidden = !cut;
     if (cut) { $('[data-cod-discount-label]').textContent = 'Code ' + code.code; $('[data-cod-discount]').textContent = '−' + money(cut); }
-    $('[data-cod-code-box]').hidden = !!code; $('[data-cod-applied]').hidden = !code;
-    if (code) $('[data-cod-applied-text]').textContent = cut ? code.code + ' applied' : items.some(function (i) { return i.x || unit(i, i.q) < i.c; }) ? 'Your bigger offer is already applied, so ' + code.code + ' is not needed.' : code.code + ' does not apply to this product.';
+    $('[data-cod-applied]').hidden = !code;
+    if (code) $('[data-cod-applied-text]').textContent = cut ? code.code + ' applied' : code.code + ' does not apply to this product.';
     $('[data-cod-total]').textContent = money(total());
     if (!busy) goText.textContent = goText.dataset.label + ' · ' + money(total());
   }
@@ -108,14 +108,20 @@
   /* ---------- Discount code: the one applied on the page, from an email link, or typed here ---------- */
   function savedCode() {
     var m = /(?:^|; )discount_code=([^;]+)/.exec(document.cookie);
-    try { return window.eeOfferCode || store('eeOfferCode') || (m && decodeURIComponent(m[1])) || ''; } catch (e) { return ''; }
+    try { var all = [window.eeOfferCode, store('eeOfferCode')].concat(m ? decodeURIComponent(m[1]).split(',') : []).filter(Boolean); return all.indexOf(MAIN_CODE) > -1 ? MAIN_CODE : all[0] || ''; } catch (e) { return ''; }
   }
   function applyCode(value, typed) {
     var msg = $('[data-cod-code-msg]'); value = String(value || '').trim().toUpperCase(); if (!value) return;
+    if (code && code.code === value) { msg.textContent = value + ' is already applied.'; return; }
     if (typed) { codeOff = false; msg.textContent = 'Checking code…'; }
     post('code', { code: value }).then(function (r) {
       if (finished || codeOff) return;
-      if (r.ok) { code = r; msg.textContent = ''; }
+      if (r.ok) {
+        var old = code && code.code !== r.code ? code : null;
+        if (!old || old.code !== MAIN_CODE) code = r;
+        msg.textContent = old ? old.code + ' and ' + r.code + ' are the same kind of offer, so only one can be used. ' + code.code + ' is applied.' : '';
+        if (typed) $('[data-cod-code]').value = '';
+      }
       else if (typed) msg.textContent = r.error === 'code_used' ? 'This code has already been used.' : r.error === 'limit' ? 'Please try again in a little while.' : 'This code is not valid. Please check the spelling.';
       renderTotals();
     }).catch(function () { if (typed) msg.textContent = 'We could not check the code. Please try again.'; });
@@ -123,7 +129,7 @@
   /* A code the customer copied on the page counts as chosen; one pasted here is applied at once. */
   document.addEventListener('copy', function () { var t = String(window.getSelection() || '').trim().toUpperCase(), box = document.querySelector('[data-offer-box]'); if (box && t && t === box.dataset.code) { store('eeOfferCode', t); codeOff = false; } });
   $('[data-cod-code]').addEventListener('paste', function (e) { var i = e.target; setTimeout(function () { applyCode(i.value, true); }); });
-  $('[data-cod-remove]').addEventListener('click', function () { dropCode(); $('[data-cod-code]').value = ''; $('[data-cod-code]').focus(); });
+  $('[data-cod-remove]').addEventListener('click', function () { dropCode(); $('[data-cod-code-msg]').textContent = ''; $('[data-cod-code]').value = ''; $('[data-cod-code]').focus(); });
   $('[data-cod-apply]').addEventListener('click', function () { applyCode($('[data-cod-code]').value, true); });
   $('[data-cod-code]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCode(e.target.value, true); } });
   function dropCode() { code = null; codeOff = true; renderTotals(); }
@@ -211,7 +217,7 @@
     if (finished && fromCart) { location.reload(); return; }
     if (trigger && trigger.isConnected) trigger.focus();
   });
-  function pick(id, q) { var p = products[id]; return p && p.a && q >= 1 && q <= MAX ? { v: String(id), p: p.p, t: p.t, c: p.c, w: p.w, i: p.i, u: p.u, s: p.s, o: p.o, x: p.x, q: q } : null; }
+  function pick(id, q) { var p = products[id]; return p && p.a && q >= 1 && q <= MAX ? { v: String(id), p: p.p, t: p.t, c: p.c, w: p.w, i: p.i, u: p.u, s: p.s, m: p.m, o: p.o, x: p.x, q: q } : null; }
   document.addEventListener('submit', function (e) {
     var b = e.submitter; if (!b || e.defaultPrevented) return;
     if (b.hasAttribute('data-buy-now')) {
