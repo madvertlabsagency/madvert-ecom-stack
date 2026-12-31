@@ -117,7 +117,7 @@
     post('code', { code: value }).then(function (r) {
       if (finished || codeOff) return;
       if (r.ok) {
-        var old = code && code.code !== r.code ? code : null;
+        var old = code && code.code !== r.code && discount() ? code : null;   // a code that takes nothing off here gives way
         if (!old || old.code !== MAIN_CODE) code = r;
         msg.textContent = old ? old.code + ' and ' + r.code + ' are the same kind of offer, so only one can be used. ' + code.code + ' is applied.' : '';
         if (typed) $('[data-cod-code]').value = '';

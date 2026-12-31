@@ -31,7 +31,8 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
 - Refused: the same phone and total within 15 minutes, over 3 orders a day per phone, 12 a day per network, 40 form
   orders in 10 minutes store-wide. The network is stored on the order only as a keyed hash (`cod_net`).
 - Discount codes: only active "x% off" or "Rs x off" codes for everyone, on all or on named products; type and value are read
-  from Shopify. Variants in `NO_CODE` (the bundle) take no code. Once-per-customer is checked by email **and** phone against the
+  from Shopify. Each code's own products decide where it works (SHILAJIT10: not the bundle); `NO_CODE` can bar a variant
+  from all codes. Usage limits are counted per code, because the emails' personal codes share one discount. Once-per-customer is checked by email **and** phone against the
   orders that used the code; cancelled orders give it back. The phone check covers the latest 250 orders with the code.
 - Multi-pack offers are set in `OFFERS` (cod.ts): 2 pieces 10% off, 3 or more 15% off, for Resin and Gummies. The form gets
   them from `cod/start`. Prices are whole rupees. `CODE_ON_OFFERS` says whether a

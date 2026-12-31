@@ -144,8 +144,9 @@ describe('cod order endpoint', () => {
     const { order } = creates[1]!;
     expect(order.lineItems).toEqual([{ variantId: `gid://shopify/ProductVariant/${RESIN}`, quantity: 2, priceSet: { shopMoney: { amount: '2699.00', currencyCode: 'PKR' } } }]);
     expect(order.discountCode.itemFixedDiscountCode.amountSet.shopMoney.amount).toBe('539.80');
-    const mixed = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }, { variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 985820, phone: '03339998880', email: 'mixed@example.com' }));
-    expect(mixed.body.order.total).toBe('9858.20'); // the pack takes the code, the bundle never does
+    const mixed = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }, { variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 935820, phone: '03339998880', email: 'mixed@example.com' }));
+    expect(mixed.body.order.total).toBe('9358.20'); // 10% on all products: the pack and the bundle
+    discount = percent({ customerGets: { items: { __typename: 'DiscountProducts', products: { nodes: [{ id: 'gid://shopify/Product/1' }] }, productVariants: { nodes: [] } }, value: { __typename: 'DiscountPercentage', percentage: 0.1 } } });
     const bundle = await post('cod/order', withCode({ items: [{ variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 500000, phone: '03339998881', email: 'bundle@example.com' }));
     expect(bundle.body.order.total).toBe('5000.00');
     expect(creates[3]!.order.discountCode).toBeUndefined(); // so the customer can still use the code later
@@ -173,6 +174,19 @@ describe('cod order endpoint', () => {
     discount = fixed(false, [2]); // a code for another product takes nothing off, and is not used up
     expect((await pack(1, 399900, 3)).body.order.total).toBe('3999.00');
     expect(creates[3]!.order.discountCode).toBeUndefined();
+  });
+
+  it('counts the uses of a personal email code, not of the whole pool it belongs to', async () => {
+    resinPrice = '3999.00';
+    const pool = percent({ usageLimit: 1, asyncUsageCount: 7, codes: { nodes: [{ code: 'WELCOME500-AAAA1111', asyncUsageCount: 0 }, { code: 'WELCOME500-BBBB2222', asyncUsageCount: 1 }] },
+      customerGets: { items: { __typename: 'AllDiscountItems' }, value: { __typename: 'DiscountAmount', appliesOnEachItem: false, amount: { amount: '500.0', currencyCode: 'PKR' } } } });
+    discount = pool;
+    expect((await post('cod/code', { code: 'welcome500-aaaa1111' })).body).toMatchObject({ ok: true, amountMinor: 50000 });
+    expect((await post('cod/code', { code: 'WELCOME500-BBBB2222' })).body.error).toBe('code_used');
+    expect((await post('cod/order', withCode({ code: 'WELCOME500-BBBB2222', expectedTotalMinor: 349900 }))).body.error).toBe('code_used');
+    expect((await post('cod/order', withCode({ code: 'WELCOME500-AAAA1111', expectedTotalMinor: 349900 }))).body.order.total).toBe('3499.00');
+    // used once by an order here: refused for the next person, even before Shopify's own count catches up
+    expect((await post('cod/order', withCode({ code: 'WELCOME500-AAAA1111', expectedTotalMinor: 349900, phone: '03339998887', email: 'next@example.com' }))).body.error).toBe('code_used');
   });
 
   it('works out codes on several lines', () => {
