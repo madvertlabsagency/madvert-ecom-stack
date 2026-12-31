@@ -22,18 +22,20 @@
 .cod__qty button:disabled { opacity: 0.3; cursor: default; }
 .cod__qty output { min-width: 2.2rem; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cod__rm { justify-self: end; min-height: 4.4rem; padding: 0; border: 0; background: none; font-size: 1.3rem; color: #6e5747; text-decoration: underline; cursor: pointer; }
-.cod__item--one { grid-template-columns: 6.4rem 1fr; padding: 0; border: 0; }
-.cod__item--one img { grid-row: auto; }
-.cod__item--one .cod__name { font-size: 1.7rem; }
-.cod__packs { display: grid; gap: 1.1rem; margin: 1.4rem 0 0; padding: 0; border: 0; }
+.cod__name--one { margin: 0; font-size: 1.8rem; }
+.cod__pic { position: relative; display: block; overflow: hidden; border-radius: 0.9rem; background: radial-gradient(circle at 50% 40%, #fffaf0, #f3dfb4); }
+.cod__pic img { display: block; width: 100%; height: auto; }
+.cod__ribbon { position: absolute; top: 1.1rem; left: -2.7rem; width: 10rem; transform: rotate(-45deg); background: linear-gradient(90deg, #0f3d2a, #1d6a48 50%, #0f3d2a); box-shadow: 0 1px 0 #ffd078 inset, 0 -1px 0 #ffd078 inset, 0 2px 5px rgba(0, 0, 0, 0.3); color: #ffe9b8; font-style: normal; font-size: 1.05rem; font-weight: 700; line-height: 1.8rem; text-align: center; }
+.cod__pack .cod__price { display: block; margin-top: 0.3rem; font-size: 1.7rem; text-align: left; }
+.cod__pack .cod__price s { display: inline; margin-left: 0.8rem; }
+.cod__packs { display: grid; gap: 1.1rem; margin: 0.8rem 0 0; padding: 0; border: 0; }
 .cod__packs legend { margin-bottom: 0.8rem; padding: 0; font-size: 1.4rem; font-weight: 600; }
-.cod__pack { position: relative; display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 1.2rem; align-items: center; min-height: 6.4rem; padding: 1.1rem 1.4rem; border: 1px solid rgba(43, 22, 13, 0.28); border-radius: 1.2rem; background: #fff; cursor: pointer; }
+.cod__pack { position: relative; display: grid; grid-template-columns: 2rem 11.2rem 1fr; gap: 1.2rem; align-items: center; padding: 0.8rem 1.2rem; border: 1px solid rgba(43, 22, 13, 0.28); border-radius: 1.2rem; background: #fff; cursor: pointer; }
 .cod__pack input { width: 2rem; height: 2rem; margin: 0; accent-color: #a86200; }
 .cod__pack:has(input:checked) { border-color: #c67c00; background: linear-gradient(120deg, #fff3d6, #fffaf0); box-shadow: 0 0 0 1px #c67c00; }
 .cod__pack:has(input:focus-visible) { outline: 2px solid #2b160d; outline-offset: 2px; }
 .cod__pack-main, .cod__pack-name, .cod__pack-sub { display: block; }
 .cod__pack-name { font-weight: 600; line-height: 1.35; }
-.cod__pack-name em { display: inline-block; margin-left: 0.7rem; padding: 0.1rem 0.8rem; border-radius: 99px; background: #e4f0e4; color: #245a2f; font-style: normal; font-size: 1.2rem; white-space: nowrap; }
 .cod__pack-sub { font-size: 1.3rem; color: #6e5747; }
 .cod__best { position: absolute; top: -0.9rem; right: 1.4rem; padding: 0.1rem 1rem; border-radius: 99px; background: linear-gradient(120deg, #2b160d, #4b2e1f); color: #ffd078; font-size: 1.15rem; font-weight: 600; line-height: 1.8rem; }
 .cod__pack.is-best { margin-top: 0.3rem; }
@@ -97,3 +99,4 @@
   .cod__sheet { max-height: 92vh; border-radius: 1.8rem; box-shadow: 0 30px 80px rgba(11, 7, 4, 0.45); }
 }
 @media (prefers-reduced-motion: reduce) { .cod[open], .cod__tick path, .cod[open] .cod__form .cod__go::after { animation: none; } }
+.cod__applied:not([hidden]) + .cod__code-row { margin-top: 0.8rem; }

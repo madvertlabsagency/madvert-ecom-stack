@@ -27,8 +27,8 @@
         </div>
         <div class="cod__code">
           <label for="CodCode">Discount code</label>
-          <div class="cod__code-row" data-cod-code-box><input id="CodCode" data-cod-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button type="button" data-cod-apply>Apply</button></div>
           <div class="cod__applied" data-cod-applied hidden><span data-cod-applied-text></span><button type="button" data-cod-remove>Remove</button></div>
+          <div class="cod__code-row"><input id="CodCode" data-cod-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button type="button" data-cod-apply>Apply</button></div>
           <p class="cod__msg" data-cod-code-msg role="status"></p>
         </div>
         <dl class="cod__sum">
@@ -56,13 +56,13 @@
     </div>
   </div>
 </dialog>
-{%- comment -%} u: pack name, s: how long it lasts, from the product labels (Resin at 500 mg a day; Gummies "one month dose"). {%- endcomment -%}
+{%- comment -%} u: pack name, s: how long it lasts, from the product labels (Resin at 500 mg a day; Gummies "one month dose"), m: pictures of 1, 2 and 3 packs. {%- endcomment -%}
 <script type="application/json" id="CodProducts">{ {%- assign first = true -%}
   {%- for p in collections.all.products limit: 50 -%}{%- for v in p.variants -%}{%- unless first -%},{%- endunless -%}{%- assign first = false -%}
   "{{ v.id }}":{"p":{{ p.id }},"t":{% if p.has_only_default_variant %}{{ p.title | json }}{% else %}{{ p.title | append: ' ' | append: v.title | json }}{% endif %},"c":{{ v.price }},"w":{{ v.compare_at_price | default: 0 }},"a":{{ v.available }},"i":{{ v.image | default: p.featured_image | image_url: width: 160, height: 160, crop: 'center' | json }}
   {%- case p.handle -%}
-    {%- when 'shilajit-resin-30g' -%},"u":["1 jar","2 jars","3 jars"],"s":["Lasts about 2 months","Lasts about 4 months","Lasts about 6 months"],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
-    {%- when 'shilajit-power-gummies' -%},"u":["1 month supply","2 month supply","3 month supply"],"s":["1 pack, 60 gummies","2 packs, 120 gummies","3 packs, 180 gummies"],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
+    {%- when 'shilajit-resin-30g' -%},"u":["1 jar","2 jars","3 jars"],"s":["Lasts about 2 months","Lasts about 4 months","Lasts about 6 months"],"m":[{{ 'cod-pack-resin-1.webp' | asset_url | json }},{{ 'cod-pack-resin-2.webp' | asset_url | json }},{{ 'cod-pack-resin-3.webp' | asset_url | json }}],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
+    {%- when 'shilajit-power-gummies' -%},"u":["1 month supply","2 month supply","3 month supply"],"s":["1 pack, 60 gummies","2 packs, 120 gummies","3 packs, 180 gummies"],"m":[{{ 'cod-pack-gummies-1.webp' | asset_url | json }},{{ 'cod-pack-gummies-2.webp' | asset_url | json }},{{ 'cod-pack-gummies-3.webp' | asset_url | json }}],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
     {%- when 'shilajit-vitality-bundle' -%},"x":true
   {%- endcase -%} }
   {%- endfor -%}{%- endfor -%} }</script>

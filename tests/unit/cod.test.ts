@@ -135,18 +135,20 @@ describe('cod order endpoint', () => {
     expect((await post('cod/order', withCode())).body.ok).toBe(true); // a cancelled order gives the code back
   });
 
-  it('gives the multi-pack price, does not stack the code on it, and notes the offer on the order', async () => {
-    expect((await post('cod/start', {})).body).toMatchObject({ offers: OFFERS, codeOnOffers: false });
+  it('gives the multi-pack price, takes the code off after the offer, and notes the offer on the order', async () => {
+    expect((await post('cod/start', {})).body).toMatchObject({ offers: OFFERS, codeOnOffers: true });
     const three = await post('cod/order', form({ items: [{ variantId: RESIN, quantity: 3 }], expectedTotalMinor: 764700 }));
     expect(three.body.order.total).toBe('7647.00');
-    const two = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }], expectedTotalMinor: 539800, phone: '03339998887', email: 'two@example.com' }));
-    expect(two.body.order.total).toBe('5398.00');
+    const two = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }], expectedTotalMinor: 485820, phone: '03339998887', email: 'two@example.com' }));
+    expect(two.body.order.total).toBe('4858.20');
     const { order } = creates[1]!;
     expect(order.lineItems).toEqual([{ variantId: `gid://shopify/ProductVariant/${RESIN}`, quantity: 2, priceSet: { shopMoney: { amount: '2699.00', currencyCode: 'PKR' } } }]);
-    expect(order.discountCode).toBeUndefined(); // so the customer can still use the code later
-    const mixed = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }, { variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 1039800, phone: '03339998880', email: 'mixed@example.com' }));
-    expect(mixed.body.order.total).toBe('10398.00'); // neither the pack nor the bundle takes the code
-    expect(creates[2]!.order.discountCode).toBeUndefined();
+    expect(order.discountCode.itemFixedDiscountCode.amountSet.shopMoney.amount).toBe('539.80');
+    const mixed = await post('cod/order', withCode({ items: [{ variantId: RESIN, quantity: 2 }, { variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 985820, phone: '03339998880', email: 'mixed@example.com' }));
+    expect(mixed.body.order.total).toBe('9858.20'); // the pack takes the code, the bundle never does
+    const bundle = await post('cod/order', withCode({ items: [{ variantId: BUNDLE, quantity: 1 }], expectedTotalMinor: 500000, phone: '03339998881', email: 'bundle@example.com' }));
+    expect(bundle.body.order.total).toBe('5000.00');
+    expect(creates[3]!.order.discountCode).toBeUndefined(); // so the customer can still use the code later
     expect(order.customAttributes).toContainEqual({ key: 'offer', value: 'P x2: 10% off' });
     expect((await post('cod/order', form({ items: [{ variantId: RESIN, quantity: 2 }], expectedTotalMinor: 509800 }))).body.error).toBe('total_changed');
   });
@@ -157,7 +159,7 @@ describe('cod order endpoint', () => {
     discount = null; expect((await post('cod/code', { code: 'NOPE' })).body.error).toBe('code_invalid');
   });
 
-  it('takes a fixed amount off a single jar, once per order, only on the products of the code', async () => {
+  it('takes a fixed amount off once per order, also on multi-packs, and only on the products of the code', async () => {
     resinPrice = '3999.00';
     const fixed = (each: boolean, products: number[]) => percent({ customerGets: { items: { __typename: 'DiscountProducts', products: { nodes: products.map((id) => ({ id: `gid://shopify/Product/${id}` })) }, productVariants: { nodes: [] } },
       value: { __typename: 'DiscountAmount', appliesOnEachItem: each, amount: { amount: '500.0', currencyCode: 'PKR' } } } });
@@ -166,8 +168,8 @@ describe('cod order endpoint', () => {
     expect((await post('cod/order', withCode({ expectedTotalMinor: 349900 }))).body.order.total).toBe('3499.00');
     expect(creates[0]!.order.discountCode.itemFixedDiscountCode).toEqual({ code: 'SHILAJIT10', amountSet: { shopMoney: { amount: '500.00', currencyCode: 'PKR' } } });
     const pack = (quantity: number, expectedTotalMinor: number, n: number) => post('cod/order', withCode({ items: [{ variantId: RESIN, quantity }], expectedTotalMinor, phone: `0333999888${n}`, email: `n${n}@example.com` }));
-    expect((await pack(2, 719800, 1)).body.order.total).toBe('7198.00');
-    expect((await pack(3, 1019700, 2)).body.order.total).toBe('10197.00');
+    expect((await pack(2, 669800, 1)).body.order.total).toBe('6698.00');
+    expect((await pack(3, 969700, 2)).body.order.total).toBe('9697.00');
     discount = fixed(false, [2]); // a code for another product takes nothing off, and is not used up
     expect((await pack(1, 399900, 3)).body.order.total).toBe('3999.00');
     expect(creates[3]!.order.discountCode).toBeUndefined();

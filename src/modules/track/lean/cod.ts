@@ -30,7 +30,7 @@ const DAY_MS = 86400_000;
 const MULTI = [{ q: 2, bp: 1000 }, { q: 3, bp: 1500 }];
 export const OFFERS: Record<string, { q: number; bp: number }[]> = { '50959010431138': MULTI, '50969736609954': MULTI }; // Resin 30 g, Power Gummies
 /** Whether a discount code also comes off pieces that already have a multi-pack offer. */
-export const CODE_ON_OFFERS: boolean = false;
+export const CODE_ON_OFFERS: boolean = true;
 /** Variants that never take a discount code: the Vitality Bundle's price already includes its saving. */
 export const NO_CODE = ['50969737494690'];
 /** Price of one piece when `quantity` are bought, rounded down to a whole rupee (the form's script does the same). */
