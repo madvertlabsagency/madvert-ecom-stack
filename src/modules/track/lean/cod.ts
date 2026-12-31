@@ -31,8 +31,8 @@ const MULTI = [{ q: 2, bp: 1000 }, { q: 3, bp: 1500 }];
 export const OFFERS: Record<string, { q: number; bp: number }[]> = { '50959010431138': MULTI, '50969736609954': MULTI }; // Resin 30 g, Power Gummies
 /** Whether a discount code also comes off pieces that already have a multi-pack offer. */
 export const CODE_ON_OFFERS: boolean = true;
-/** Variants that never take a discount code: the Vitality Bundle's price already includes its saving. */
-export const NO_CODE = ['50969737494690'];
+/** Variants that never take a code, whatever Shopify says. Empty: each code's own products decide (SHILAJIT10 leaves out the bundle). */
+export const NO_CODE: string[] = [];
 /** Price of one piece when `quantity` are bought, rounded down to a whole rupee (the form's script does the same). */
 export function offerUnit(variantId: string, priceMinor: number, quantity: number): { unitMinor: number; bp: number } {
   const bp = (OFFERS[variantId] ?? []).filter((o) => quantity >= o.q).reduce((m, o) => Math.max(m, o.bp), 0);
@@ -100,7 +100,7 @@ export function codStart(shop: LeanShop, ip: string | null): { ok: true; ticket:
 
 // ── Shopify ───────────────────────────────────────────────────────────────────────────────────────────────
 const DISCOUNT = `codeDiscount { __typename ... on DiscountCodeBasic {
-    status usageLimit appliesOncePerCustomer asyncUsageCount minimumRequirement { __typename } context { __typename }
+    status usageLimit appliesOncePerCustomer asyncUsageCount codes(first: 5, query: $code) { nodes { code asyncUsageCount } } minimumRequirement { __typename } context { __typename }
     customerGets {
       items { __typename ... on DiscountProducts { products(first: 50) { nodes { id } } productVariants(first: 1) { nodes { id } } } }
       value { __typename ... on DiscountPercentage { percentage } ... on DiscountAmount { appliesOnEachItem amount { amount currencyCode } } } } } }`;
@@ -156,13 +156,15 @@ export function codeOff(rate: CodeRate, lines: { productId: string; unitMinor: n
   return Math.min(base, (rate.amountMinor ?? 0) * (rate.each ? on.reduce((t, l) => t + l.quantity, 0) : 1));
 }
 
+/** Uses of this one code. Email codes share one discount, whose own count adds up every customer's code. */
+const uses = (c: J, code: string) => Number(((c.codes?.nodes ?? []).find((n: J) => String(n.code).toUpperCase() === code) ?? c).asyncUsageCount ?? 0);
 type Discount = CodeRate | { error: 'code_invalid' | 'code_used' };
 function checkDiscount(d: J, input: Order): Discount {
   const c = d.discount?.codeDiscount;
   const rate = codeRate(c);
   if ('error' in rate) return rate;
   const used = (d.usedWithCode?.nodes ?? []).filter((o: J) => usesCode(o, input.code));
-  if (c.usageLimit && Math.max(Number(c.asyncUsageCount ?? 0), used.length) >= c.usageLimit) return { error: 'code_used' };
+  if (c.usageLimit && Math.max(uses(c, input.code), used.length) >= c.usageLimit) return { error: 'code_used' };
   if (c.appliesOncePerCustomer && (used.some((o: J) => orderPhone(o, input.phone)) ||
     (d.usedByEmail?.nodes ?? []).some((o: J) => usesCode(o, input.code) && normalizeEmail(String(o.email ?? '')) === input.email))) return { error: 'code_used' };
   return rate;
@@ -177,7 +179,7 @@ export async function codCode(shop: LeanShop, body: unknown, ip: string | null):
   const c = (await shopifyQuery<J>(shop, COD_CODE, { code })).discount?.codeDiscount;
   const rate = codeRate(c);
   if ('error' in rate) return { ok: false, error: rate.error };
-  if (c.usageLimit && Number(c.asyncUsageCount ?? 0) >= c.usageLimit) return { ok: false, error: 'code_used' };
+  if (c.usageLimit && uses(c, code) >= c.usageLimit) return { ok: false, error: 'code_used' };
   return { ok: true, code, ...rate };
 }
 
