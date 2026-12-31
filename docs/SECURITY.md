@@ -35,6 +35,8 @@ RLS denying `anon`, the anon key only allows signing in. The theme contains no k
 ## Inbound requests
 - Shopify webhooks: HMAC-SHA256 (base64) over raw body, constant-time compare; deduplicated by webhook id.
 - App Proxy: Shopify signature (sorted params, hex HMAC) + 5-minute timestamp window.
+- COD order form (`/apps/track/cod/*`, public): prices, stock and discounts are read from Shopify, never from the browser;
+  signed one-order tickets, per-phone/network/store limits, no personal data in logs. See COD_FORM.md.
 - Courier webhooks: per-connection secret, `X-Madvert-Signature: sha256=…`.
 - Cron/job endpoints: `Authorization: Bearer $CRON_SECRET`.
 - Security headers in `next.config.ts` (X-Frame-Options DENY, nosniff, no-referrer, restrictive Permissions-Policy).
