@@ -1,0 +1,53 @@
+{
+  "name": "COD order form",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Opens over the page from Buy now and from the cart's checkout button, so the customer confirms a Cash on Delivery order without leaving. Turn it off to send everyone to Shopify's checkout again."
+    },
+    {
+      "type": "checkbox",
+      "id": "cod_form_enabled",
+      "label": "Use the COD order form",
+      "default": false
+    },
+    {
+      "type": "text",
+      "id": "cod_form_title",
+      "label": "Title",
+      "default": "Cash on Delivery"
+    },
+    {
+      "type": "text",
+      "id": "cod_form_button",
+      "label": "Button",
+      "default": "Confirm order"
+    },
+    {
+      "type": "text",
+      "id": "cod_form_note",
+      "label": "Line under the button",
+      "default": "Free delivery all across Pakistan"
+    },
+    {
+      "type": "checkbox",
+      "id": "cod_form_pay_online",
+      "label": "Show \"Pay online\"",
+      "default": false,
+      "info": "Goes to Shopify's checkout. Turn on only after an online payment method is live."
+    },
+    {
+      "type": "text",
+      "id": "cod_form_online_label",
+      "label": "Pay online label",
+      "default": "Pay online by card or wallet"
+    },
+    {
+      "type": "text",
+      "id": "cod_form_pixel",
+      "label": "Meta Pixel ID",
+      "default": "2979301255581879",
+      "info": "Orders made in the form are reported to this pixel. Leave empty to stop."
+    }
+  ]
+}

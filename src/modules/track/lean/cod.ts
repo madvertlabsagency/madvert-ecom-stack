@@ -23,6 +23,21 @@ const MIN_FILL_MS = 2500;
 const TICKET_MS = 6 * 3600_000;
 const DUPLICATE_MS = 15 * 60_000;
 const DAY_MS = 86400_000;
+/**
+ * Multi-pack offers, by variant id: from `q` pieces, `bp` hundredths of a percent off each piece. The form reads them from
+ * cod/start, so this is the only place to change them. The Vitality Bundle is already sold below its parts: no extra offer.
+ */
+const MULTI = [{ q: 2, bp: 1000 }, { q: 3, bp: 1500 }];
+export const OFFERS: Record<string, { q: number; bp: number }[]> = { '50959010431138': MULTI, '50969736609954': MULTI }; // Resin 30 g, Power Gummies
+/** Whether a discount code also comes off pieces that already have a multi-pack offer. */
+export const CODE_ON_OFFERS: boolean = false;
+/** Variants that never take a discount code: the Vitality Bundle's price already includes its saving. */
+export const NO_CODE = ['50969737494690'];
+/** Price of one piece when `quantity` are bought, rounded down to a whole rupee (the form's script does the same). */
+export function offerUnit(variantId: string, priceMinor: number, quantity: number): { unitMinor: number; bp: number } {
+  const bp = (OFFERS[variantId] ?? []).filter((o) => quantity >= o.q).reduce((m, o) => Math.max(m, o.bp), 0);
+  return { bp, unitMinor: bp ? Number((BigInt(priceMinor) * BigInt(10000 - bp)) / 1000000n) * 100 : priceMinor };
+}
 const LIMITS = { perPhoneDay: 3, perNetworkDay: 12, storePer10Min: 40 }; // mobile networks share one IP between many people
 
 export type CodError =
@@ -49,7 +64,8 @@ const EMAIL = /^[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-
 const Input = z.object({
   ticket: z.string().max(200),
   items: z.array(z.object({ variantId: z.coerce.string().regex(/^\d{5,20}$/), quantity: z.number().int().min(1).max(5) })).min(1).max(5),
-  name: text(3, 80).refine((s) => /\p{L}{2,}/u.test(s)),
+  firstName: text(2, 40).refine((s) => /\p{L}{2,}/u.test(s)),
+  lastName: text(1, 40).refine((s) => /\p{L}/u.test(s)),
   phone: z.string().max(30).transform((s, ctx) => pkMobile(s) ?? (ctx.addIssue({ code: 'custom', message: 'phone' }), z.NEVER)),
   email: z.string().max(120).transform(normalizeEmail).pipe(z.string().regex(EMAIL)),
   address: text(10, 200),
@@ -74,21 +90,23 @@ export function readTicket(s: LeanShop, ticket: string, now = Date.now()): { age
   return age >= 0 && age <= TICKET_MS ? { age, ref: nonce } : null;
 }
 
-export function codStart(shop: LeanShop, ip: string | null): { ok: true; ticket: string } | { ok: false; error: CodError } {
+export function codStart(shop: LeanShop, ip: string | null): { ok: true; ticket: string; offers: typeof OFFERS; codeOnOffers: boolean; noCode: string[] } | { ok: false; error: CodError } {
   if (process.env.MT_COD_FORM_OFF === '1') return { ok: false, error: 'unavailable' };
   if (!allowLocal(`cod-start:${shop.shop}:${ip ?? 'shared'}`, 600, ip ? 120 : 3000)) return { ok: false, error: 'limit' };
   // Get the API token now, while the customer types, so that the order itself is quick.
   void shopifyQuery(shop, '{ shop { id } }', {}).catch(() => {});
-  return { ok: true, ticket: codTicket(shop) };
+  return { ok: true, ticket: codTicket(shop), offers: OFFERS, codeOnOffers: CODE_ON_OFFERS, noCode: NO_CODE };
 }
 
 // ── Shopify ───────────────────────────────────────────────────────────────────────────────────────────────
 const DISCOUNT = `codeDiscount { __typename ... on DiscountCodeBasic {
     status usageLimit appliesOncePerCustomer asyncUsageCount minimumRequirement { __typename } context { __typename }
-    customerGets { items { __typename } value { __typename ... on DiscountPercentage { percentage } } } } }`;
+    customerGets {
+      items { __typename ... on DiscountProducts { products(first: 50) { nodes { id } } productVariants(first: 1) { nodes { id } } } }
+      value { __typename ... on DiscountPercentage { percentage } ... on DiscountAmount { appliesOnEachItem amount { amount currencyCode } } } } } }`;
 export const COD_CODE = `query CodCode($code: String!) { discount: codeDiscountNodeByCode(code: $code) { ${DISCOUNT} } }`;
 export const COD_CHECK = `query CodCheck($ids: [ID!]!, $code: String!, $hasCode: Boolean!, $byEmail: String!, $byCode: String!) {
-  variants: nodes(ids: $ids) { ... on ProductVariant { id title price availableForSale inventoryQuantity inventoryPolicy product { title status onlineStoreUrl } } }
+  variants: nodes(ids: $ids) { ... on ProductVariant { id title price availableForSale inventoryQuantity inventoryPolicy product { id title status onlineStoreUrl } } }
   recent: orders(first: 100, sortKey: CREATED_AT, reverse: true) { nodes { ...Seen } }
   discount: codeDiscountNodeByCode(code: $code) @include(if: $hasCode) { ${DISCOUNT} }
   usedByEmail: orders(first: 10, query: $byEmail) @include(if: $hasCode) { nodes { cancelledAt email discountCodes } }
@@ -112,15 +130,33 @@ export const basisPoints = (fraction: number) => parseMoney((fraction * 100).toF
 /** The form's script rounds the same way (assets/cod-form.js), so both sides agree to the paisa. */
 export const percentOf = (minor: number, bp: number) => Number((BigInt(minor) * BigInt(bp) + 5000n) / 10000n);
 
+/** What a code takes off: a percentage, or a fixed amount (once per order, or on `each` piece); on all products or on `products`. */
+export interface CodeRate { bp?: number; amountMinor?: number; each?: boolean; products: string[] | null }
+const lastId = (gid: unknown) => String(gid).replace(/^.*\//, '');
 /** Rules of the code itself. Whether this customer already used it is checked in checkDiscount, once we know who they are. */
-function codeRate(c: J | null | undefined): { bp: number } | { error: 'code_invalid' } {
-  // Only plain "x% off everything, for everyone" codes. Anything cleverer is left to Shopify's checkout.
-  if (c?.__typename !== 'DiscountCodeBasic' || c.status !== 'ACTIVE' || c.minimumRequirement || c.context?.__typename !== 'DiscountBuyerSelectionAll' ||
-    c.customerGets?.items?.__typename !== 'AllDiscountItems' || c.customerGets?.value?.__typename !== 'DiscountPercentage') return { error: 'code_invalid' };
-  return { bp: basisPoints(Number(c.customerGets.value.percentage)) };
+function codeRate(c: J | null | undefined): CodeRate | { error: 'code_invalid' } {
+  // Only plain "x% off" or "Rs x off" codes for everyone, on all or on named products. Anything cleverer is left to Shopify's checkout.
+  const invalid = { error: 'code_invalid' } as const;
+  if (c?.__typename !== 'DiscountCodeBasic' || c.status !== 'ACTIVE' || c.minimumRequirement || c.context?.__typename !== 'DiscountBuyerSelectionAll') return invalid;
+  const { items, value } = c.customerGets ?? {};
+  let products: string[] | null = null;
+  if (items?.__typename === 'DiscountProducts') {
+    if (items.productVariants?.nodes?.length || !items.products?.nodes?.length) return invalid;
+    products = items.products.nodes.map((p: J) => lastId(p.id));
+  } else if (items?.__typename !== 'AllDiscountItems') return invalid;
+  if (value?.__typename === 'DiscountPercentage') return { bp: basisPoints(Number(value.percentage)), products };
+  if (value?.__typename === 'DiscountAmount' && value.amount?.currencyCode === CURRENCY) return { amountMinor: parseMoney(value.amount.amount, CURRENCY), each: Boolean(value.appliesOnEachItem), products };
+  return invalid;
+}
+/** What the code takes off these lines (assets/cod-form.js works it out the same way). */
+export function codeOff(rate: CodeRate, lines: { productId: string; unitMinor: number; quantity: number }[]): number {
+  const on = lines.filter((l) => !rate.products || rate.products.includes(l.productId));
+  const base = on.reduce((t, l) => t + l.unitMinor * l.quantity, 0);
+  if (rate.bp !== undefined) return percentOf(base, rate.bp);
+  return Math.min(base, (rate.amountMinor ?? 0) * (rate.each ? on.reduce((t, l) => t + l.quantity, 0) : 1));
 }
 
-type Discount = { bp: number } | { error: 'code_invalid' | 'code_used' };
+type Discount = CodeRate | { error: 'code_invalid' | 'code_used' };
 function checkDiscount(d: J, input: Order): Discount {
   const c = d.discount?.codeDiscount;
   const rate = codeRate(c);
@@ -134,7 +170,7 @@ function checkDiscount(d: J, input: Order): Discount {
 
 const CODE = /^[A-Z0-9_-]{2,40}$/;
 /** Lets the form show the discounted total before the customer confirms. */
-export async function codCode(shop: LeanShop, body: unknown, ip: string | null): Promise<{ ok: true; code: string; bp: number } | { ok: false; error: CodError }> {
+export async function codCode(shop: LeanShop, body: unknown, ip: string | null): Promise<({ ok: true; code: string } & CodeRate) | { ok: false; error: CodError }> {
   if (!allowLocal(`cod-code:${shop.shop}:${ip ?? 'shared'}`, 600, ip ? 30 : 600)) return { ok: false, error: 'limit' };
   const code = String((body as J)?.code ?? '').trim().toUpperCase();
   if (!CODE.test(code)) return { ok: false, error: 'code_invalid' };
@@ -142,7 +178,7 @@ export async function codCode(shop: LeanShop, body: unknown, ip: string | null):
   const rate = codeRate(c);
   if ('error' in rate) return { ok: false, error: rate.error };
   if (c.usageLimit && Number(c.asyncUsageCount ?? 0) >= c.usageLimit) return { ok: false, error: 'code_used' };
-  return { ok: true, code, bp: rate.bp };
+  return { ok: true, code, ...rate };
 }
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'landing_page'];
@@ -190,18 +226,25 @@ async function place(shop: LeanShop, input: Order, ref: string, ip: string | nul
   // Price and stock, from Shopify only.
   const variants = new Map<string, J>(d.variants.filter(Boolean).map((v: J) => [String(v.id).replace(/^.*\//, ''), v]));
   let subtotalMinor = 0;
+  const codeLines: { productId: string; unitMinor: number; quantity: number }[] = [];
+  const units = new Map<string, number>(), offers: string[] = [];
   for (const [id, quantity] of quantities) {
     const v = variants.get(id);
     if (!v?.product || v.product.status !== 'ACTIVE' || !v.product.onlineStoreUrl) return { ok: false, error: 'out_of_stock' };
     if (!v.availableForSale || (v.inventoryPolicy === 'DENY' && v.inventoryQuantity !== null && v.inventoryQuantity < quantity)) return { ok: false, error: 'out_of_stock' };
-    subtotalMinor += parseMoney(v.price, CURRENCY) * quantity;
+    const { unitMinor, bp } = offerUnit(id, parseMoney(v.price, CURRENCY), quantity);
+    units.set(id, unitMinor);
+    if (bp) offers.push(`${clean(String(v.product.title))} x${quantity}: ${bp / 100}% off`);
+    subtotalMinor += unitMinor * quantity;
+    if ((!bp || CODE_ON_OFFERS) && !NO_CODE.includes(id)) codeLines.push({ productId: lastId(v.product.id), unitMinor, quantity });
   }
   const quote = (discountMinor: number): Quote => ({ subtotalMinor, discountMinor, totalMinor: subtotalMinor - discountMinor + SHIPPING_MINOR });
   let q = quote(0);
-  if (input.code) {
+  // A code that takes nothing off is not used up: the order is created without it.
+  if (input.code && codeLines.length) {
     const c = checkDiscount(d, input);
     if ('error' in c) return { ok: false, error: c.error, quote: q };
-    q = quote(percentOf(subtotalMinor, c.bp));
+    q = quote(codeOff(c, codeLines));
   }
   if (q.totalMinor !== input.expectedTotalMinor) return { ok: false, error: 'total_changed', quote: q };
 
@@ -217,14 +260,13 @@ async function place(shop: LeanShop, input: Order, ref: string, ip: string | nul
     (network && fromForm.filter((o) => age(o) < DAY_MS && attr(o, 'cod_net') === network).length >= LIMITS.perNetworkDay) ||
     fromForm.filter((o) => age(o) < 600_000).length >= LIMITS.storePer10Min) return { ok: false, error: 'limit' };
 
-  const [firstName, ...rest] = input.name.split(' ');
-  const lastName = rest.join(' ') || undefined;
+  const { firstName, lastName } = input;
   const address = { firstName, lastName, address1: input.address, city: input.city, countryCode: 'PK', phone: input.phone };
   const utm = UTM_KEYS.flatMap((k) => (input.utm?.[k] && !input.utm[k].includes('@') ? [{ key: k, value: clean(input.utm[k]) }] : []));
   const order = {
     currency: CURRENCY, email: input.email, phone: input.phone,
     customer: { toUpsert: { email: input.email, firstName, lastName } },
-    lineItems: [...quantities].map(([v, quantity]) => ({ variantId: `gid://shopify/ProductVariant/${v}`, quantity, priceSet: money(parseMoney(variants.get(v)!.price, CURRENCY)) })),
+    lineItems: [...quantities].map(([v, quantity]) => ({ variantId: `gid://shopify/ProductVariant/${v}`, quantity, priceSet: money(units.get(v)!) })),
     shippingAddress: address, billingAddress: address,
     shippingLines: [{ title: 'Standard', code: 'Standard', priceSet: money(SHIPPING_MINOR) }],
     // A fixed amount, so the order total is exactly the one shown to the customer.
@@ -232,7 +274,7 @@ async function place(shop: LeanShop, input: Order, ref: string, ip: string | nul
     financialStatus: 'PENDING',
     transactions: [{ kind: 'SALE', status: 'PENDING', gateway: COD_GATEWAY, amountSet: money(q.totalMinor) }],
     tags: [COD_TAG],
-    customAttributes: [{ key: 'cod_ref', value: ref }, ...(network ? [{ key: 'cod_net', value: network }] : []), ...utm],
+    customAttributes: [{ key: 'cod_ref', value: ref }, ...(network ? [{ key: 'cod_net', value: network }] : []), ...(offers.length ? [{ key: 'offer', value: offers.join('; ') }] : []), ...utm],
   };
 
   let created: J;

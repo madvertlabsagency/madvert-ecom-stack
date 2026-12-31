@@ -46,7 +46,8 @@ async function handleLean(req: Request, path: string[]) {
     return NextResponse.json({ ok: true, view: out.view }, { headers });
   } catch (e) {
     console.error('lean proxy', shop.shop, action, e instanceof Error ? e.message : e);
-    return fail(502, 'unavailable');
+    // Shopify replaces a 5xx answer with the store's HTML error page; the order form needs to read ours.
+    return fail(action.startsWith('cod/') ? 409 : 502, 'unavailable');
   }
 }
 
