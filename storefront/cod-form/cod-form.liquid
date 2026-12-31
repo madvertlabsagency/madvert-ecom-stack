@@ -1,0 +1,68 @@
+{% doc %}
+  The store's own Cash on Delivery order form. Opens over the page from Buy now and from the cart's checkout button.
+  Prices and offers here are only for display: the server works them out again before it creates the order.
+  Settings: Theme settings › COD order form. Server: madvert-ecom-stack docs/COD_FORM.md.
+{% enddoc %}
+<link rel="stylesheet" href="{{ 'cod-form.css' | asset_url }}" media="print" onload="this.media='all'">
+<script src="{{ 'cod-form.js' | asset_url }}" defer="defer"></script>
+<dialog class="cod" id="CodForm" aria-labelledby="CodTitle" data-pixel="{{ settings.cod_form_pixel | strip | escape }}">
+  <div class="cod__sheet">
+    <div class="cod__head">
+      <img class="cod__logo" src="{{ 'ee-logo-on-dark-600x483.png' | asset_url }}&width=240" alt="{{ shop.name | escape }}" width="75" height="60" loading="lazy">
+      <p class="cod__title" id="CodTitle" tabindex="-1" autofocus>{{ settings.cod_form_title | escape }}</p>
+      <button type="button" class="cod__x" data-cod-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    </div>
+    <form class="cod__form" novalidate data-cod-form>
+      <div class="cod__body">
+        <div data-cod-items></div>
+        <div class="cod__fields">
+          <div class="cod__f"><label for="CodFirst">First name</label><input id="CodFirst" name="firstName" autocomplete="given-name" maxlength="40" required aria-describedby="CodFirstErr"><p class="cod__err" id="CodFirstErr" hidden></p></div>
+          <div class="cod__f"><label for="CodLast">Last name</label><input id="CodLast" name="lastName" autocomplete="family-name" maxlength="40" required aria-describedby="CodLastErr"><p class="cod__err" id="CodLastErr" hidden></p></div>
+          <div class="cod__f cod__f--wide"><label for="CodPhone">Mobile number</label><input id="CodPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="03XX XXXXXXX" required aria-describedby="CodPhoneErr"><p class="cod__err" id="CodPhoneErr" hidden></p></div>
+          <div class="cod__f cod__f--wide"><label for="CodEmail">Email</label><input id="CodEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="name@gmail.com" required aria-describedby="CodEmailErr"><p class="cod__err" id="CodEmailErr" hidden></p><button type="button" class="cod__hint" data-cod-hint hidden></button></div>
+          <div class="cod__f cod__f--wide"><label for="CodAddress">Full home address</label><textarea id="CodAddress" name="address" autocomplete="street-address" maxlength="200" rows="2" placeholder="House, street, area, nearby landmark" required aria-describedby="CodAddressErr"></textarea><p class="cod__err" id="CodAddressErr" hidden></p></div>
+          <div class="cod__f cod__f--wide"><label for="CodCity">City</label><input id="CodCity" name="city" autocomplete="address-level2" maxlength="60" list="CodCities" required aria-describedby="CodCityErr"><p class="cod__err" id="CodCityErr" hidden></p>
+            <datalist id="CodCities">{%- assign cities = 'Karachi,Lahore,Islamabad,Rawalpindi,Faisalabad,Multan,Peshawar,Quetta,Hyderabad,Sialkot,Gujranwala,Bahawalpur,Sargodha,Sukkur,Abbottabad,Mardan,Gujrat,Sahiwal,Rahim Yar Khan,Larkana,Jhelum,Okara,Sheikhupura,Dera Ghazi Khan,Mirpur,Muzaffarabad,Gilgit,Swat' | split: ',' -%}{%- for c in cities -%}<option value="{{ c }}">{%- endfor -%}</datalist></div>
+          <div class="cod__hp" aria-hidden="true"><label for="CodWebsite">Website</label><input id="CodWebsite" name="website" tabindex="-1" autocomplete="off"></div>
+        </div>
+        <div class="cod__code">
+          <label for="CodCode">Discount code</label>
+          <div class="cod__code-row" data-cod-code-box><input id="CodCode" data-cod-code autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40"><button type="button" data-cod-apply>Apply</button></div>
+          <div class="cod__applied" data-cod-applied hidden><span data-cod-applied-text></span><button type="button" data-cod-remove>Remove</button></div>
+          <p class="cod__msg" data-cod-code-msg role="status"></p>
+        </div>
+        <dl class="cod__sum">
+          <div><dt>Subtotal</dt><dd data-cod-subtotal></dd></div>
+          <div class="is-good" data-cod-offer-row hidden><dt>Pack offer</dt><dd data-cod-offer></dd></div>
+          <div class="is-good" data-cod-discount-row hidden><dt data-cod-discount-label></dt><dd data-cod-discount></dd></div>
+          <div class="is-good"><dt>Delivery</dt><dd>Free</dd></div>
+          <div class="is-total"><dt>Total</dt><dd data-cod-total></dd></div>
+        </dl>
+      </div>
+      <div class="cod__foot">
+        <p class="cod__alert" data-cod-alert role="alert" hidden></p>
+        <button type="submit" class="cod__go" data-cod-go><i aria-hidden="true"></i><span data-cod-go-text>{{ settings.cod_form_button | escape }}</span></button>
+        <p class="cod__safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 6.5h11v10h-11zM13.5 10h4l3.5 3.5v3h-7.5"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>{{ settings.cod_form_note | escape }}</p>
+        {%- if settings.cod_form_pay_online -%}<button type="button" class="cod__online" data-cod-online>{{ settings.cod_form_online_label | escape }}</button>{%- endif -%}
+      </div>
+    </form>
+    <div class="cod__done" data-cod-done hidden>
+      <svg class="cod__tick" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="21"/><path d="M15 24.5l6.5 6.5L34 18"/></svg>
+      <h2 tabindex="-1" data-cod-done-title>Your order is confirmed</h2>
+      <p data-cod-done-text></p>
+      <dl class="cod__facts"><div><dt>Order number</dt><dd data-cod-number></dd></div><div><dt>Pay on delivery</dt><dd data-cod-paid></dd></div></dl>
+      <a class="cod__go" data-cod-track href="{{ routes.root_url | append: '/pages/tracking' | replace: '//', '/' }}">Track your order</a>
+      <button type="button" class="cod__shop" data-cod-close>Continue shopping</button>
+    </div>
+  </div>
+</dialog>
+{%- comment -%} u: pack name, s: how long it lasts, from the product labels (Resin at 500 mg a day; Gummies "one month dose"). {%- endcomment -%}
+<script type="application/json" id="CodProducts">{ {%- assign first = true -%}
+  {%- for p in collections.all.products limit: 50 -%}{%- for v in p.variants -%}{%- unless first -%},{%- endunless -%}{%- assign first = false -%}
+  "{{ v.id }}":{"p":{{ p.id }},"t":{% if p.has_only_default_variant %}{{ p.title | json }}{% else %}{{ p.title | append: ' ' | append: v.title | json }}{% endif %},"c":{{ v.price }},"w":{{ v.compare_at_price | default: 0 }},"a":{{ v.available }},"i":{{ v.image | default: p.featured_image | image_url: width: 160, height: 160, crop: 'center' | json }}
+  {%- case p.handle -%}
+    {%- when 'shilajit-resin-30g' -%},"u":["1 jar","2 jars","3 jars"],"s":["Lasts about 2 months","Lasts about 4 months","Lasts about 6 months"],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
+    {%- when 'shilajit-power-gummies' -%},"u":["1 month supply","2 month supply","3 month supply"],"s":["1 pack, 60 gummies","2 packs, 120 gummies","3 packs, 180 gummies"],"o":[{"q":2,"bp":1000},{"q":3,"bp":1500}]
+    {%- when 'shilajit-vitality-bundle' -%},"x":true
+  {%- endcase -%} }
+  {%- endfor -%}{%- endfor -%} }</script>

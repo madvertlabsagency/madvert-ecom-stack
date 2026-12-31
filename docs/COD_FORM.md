@@ -7,6 +7,7 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
 | Part | Where |
 |---|---|
 | Form | Theme: `snippets/cod-form.liquid`, `assets/cod-form.css`, `assets/cod-form.js`, setting group "COD order form" |
+| Form source | `storefront/cod-form/` in this repository (copied into the theme; `layout/theme.liquid` renders the snippet when the setting is on) |
 | Server | `src/modules/track/lean/cod.ts`, through the App Proxy: `/apps/track/cod/{start,code,order}` |
 | Tests | `tests/unit/cod.test.ts` |
 
@@ -25,12 +26,18 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
 - Browser prices are never used. Price, stock and discount come from Shopify; the total the customer saw must match.
 - A signed ticket (6 hours) makes one form fill create at most one order, also after a retry on a dropped connection.
 - Order creation is never blindly repeated after a 5xx; the server looks for the order first.
-- Name, Pakistani mobile, email, address and city are required and validated. Links, honeypot hits and forms sent within
+- First and last name, Pakistani mobile, email, address and city are required and validated. Links, honeypot hits and forms sent within
   2.5 seconds are refused.
 - Refused: the same phone and total within 15 minutes, over 3 orders a day per phone, 12 a day per network, 40 form
   orders in 10 minutes store-wide. The network is stored on the order only as a keyed hash (`cod_net`).
-- Discount codes: only active "x% off everything" codes. Once-per-customer is checked by email **and** phone against the
+- Discount codes: only active "x% off" or "Rs x off" codes for everyone, on all or on named products; type and value are read
+  from Shopify. Variants in `NO_CODE` (the bundle) take no code. Once-per-customer is checked by email **and** phone against the
   orders that used the code; cancelled orders give it back. The phone check covers the latest 250 orders with the code.
+- Multi-pack offers are set in `OFFERS` (cod.ts): 2 pieces 10% off, 3 or more 15% off, for Resin and Gummies. The form gets
+  them from `cod/start`. Prices are whole rupees. `CODE_ON_OFFERS` says whether a
+  code also comes off multi-pack pieces (now: no; the code then stays unused). The order carries an `offer` attribute.
+  Shopify's own checkout does not know these offers, so a customer sent there pays the normal price.
+- The app can read only the last 60 days of orders, so a code used longer ago than that is not seen.
 - Delivery is free (`SHIPPING_MINOR`). Change it here and in the form if the store's rate changes.
 - No personal data in logs or URLs. Attribution is kept as `utm_*` order attributes; values with `@` are dropped.
 
