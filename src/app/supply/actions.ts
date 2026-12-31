@@ -135,6 +135,9 @@ export async function addStockAction(f: F) {
   await run('operate', s(f, 'back') || '/supply/inventory', 'Stock added', (tx, c) => ops.addStock(tx, c, { itemId: s(f, 'itemId'), warehouseId: s(f, 'warehouseId'), qty: s(f, 'qty'), unit: s(f, 'unit'), reason: s(f, 'reason') as never,
     unitCost: opt(f, 'unitCost'), costUnit: opt(f, 'unit'), lotCode: opt(f, 'lotCode'), supplierLot: opt(f, 'supplierLot'), expiryDate: s(f, 'expiryDate'), mfgDate: s(f, 'mfgDate'), note: opt(f, 'note'), idempotencyKey: opt(f, 'key') }), undefined, s(f, 'warehouseId'));
 }
+export async function setLotCostAction(f: F) {
+  await run('configure', s(f, 'back') || '/supply/inventory', 'Lot cost saved', (tx, c) => ops.setLotCost(tx, c, s(f, 'lotId'), s(f, 'unitCost').replace(/,/g, '')));
+}
 export async function reportDamageAction(f: F) {
   await run('operate', '/supply/damage', 'Damage recorded. It needs approval before it is written off.', (tx, c) => ops.reportDamage(tx, c, { itemId: s(f, 'itemId'), warehouseId: s(f, 'warehouseId'), qty: s(f, 'qty'), unit: s(f, 'unit'),
     reason: s(f, 'reason') as never, department: opt(f, 'department'), description: opt(f, 'description'), recoveryMinor: minor(f, 'recovery'), idempotencyKey: opt(f, 'key') }), undefined, s(f, 'warehouseId'));

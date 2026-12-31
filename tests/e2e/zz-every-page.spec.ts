@@ -9,6 +9,24 @@ const START = ['/apps', '/connections', '/brands', '/team', '/audit', '/dashboar
 const session = 'base64-' + Buffer.from(JSON.stringify({ access_token: 'e2e-access-token', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'e2e-refresh',
   user: { id: '00000000-0000-4000-8000-00000000e2e0', aud: 'authenticated', role: 'authenticated', email: 'owner@e2e.local' } })).toString('base64url');
 
+test('a phone can save the apps to its home screen and the main pages fit', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const manifest = await ctx.request.get(APP + '/brand/app.webmanifest'); // signed out
+  const m = await manifest.json();
+  expect(m).toMatchObject({ start_url: '/apps', display: 'standalone' });
+  for (const i of m.icons) expect((await ctx.request.get(APP + i.src)).headers()['content-type']).toBe('image/png');
+  await ctx.addCookies([{ name: 'sb-127-auth-token', value: session, url: APP }]);
+  const p = await ctx.newPage();
+  const wide: string[] = [];
+  for (const path of [...START, '/supply/settings', '/supply/inventory', '/profit/sales', '/profit/expenses', '/profit/products']) {
+    await p.goto(APP + path);
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (over > 1) wide.push(`${path} +${over}px`);
+  }
+  expect(wide).toEqual([]);
+  await ctx.close();
+});
+
 test('every page in every menu opens', async ({ request }) => {
   test.setTimeout(300_000);
   const get = async (path: string, brand = '') => {

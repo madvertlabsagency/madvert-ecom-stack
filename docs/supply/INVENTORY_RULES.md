@@ -21,3 +21,4 @@
     through its kit BOM), leaves stock when dispatched, and is released when cancelled or edited before that. Goods that
     come back after dispatch are inspected and added by a person. An order that cannot be handled (unknown product,
     bundle without contents, not enough stock) changes nothing, is shown on the Supply home page and is tried again.
+13. **Lot cost** can be entered once for a lot that was added without one (item page). A recorded cost is never overwritten there.

@@ -2,8 +2,9 @@ import { notFound } from 'next/navigation';
 import { asUser } from '@/core/db';
 import { requireSupply } from '@/modules/supply/context';
 import { pipeline, replenishmentPlan } from '@/modules/supply/insight';
-import { PageHeader, Table, Td, Th, Badge } from '@/components/ui';
+import { Badge, Button, Input, Label, PageHeader, Table, Td, Th } from '@/components/ui';
 import { Flash, KIND_LABEL, Money, Qty, Section, StatusBadge, label } from '@/components/supply/ui';
+import { setLotCostAction } from '../../actions';
 import { ProjectionChart } from '@/components/supply/charts';
 
 export default async function Item({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -13,7 +14,7 @@ export default async function Item({ params, searchParams }: { params: Promise<{
   const data = await asUser(staff.userId, async (tx) => {
     const [item] = await tx`select i.*, p.sku as profit_sku from supply.items i left join profit.products p on p.id = i.profit_product_id where i.id = ${id} and i.brand_id = ${staff.brand.id}`;
     if (!item) return null;
-    const lots = await tx`select l.code, l.supplier_lot, l.expiry_date::text as expiry, l.qc_status, l.unit_cost_minor::text as cost, w.code as wh, b.bucket, b.quantity::text as qty
+    const lots = await tx`select l.id as lot_id, l.code, l.supplier_lot, l.expiry_date::text as expiry, l.qc_status, l.unit_cost_minor::text as cost, w.code as wh, b.bucket, b.quantity::text as qty
       from supply.balances b join supply.lots l on l.id = b.lot_id join supply.warehouses w on w.id = b.warehouse_id where b.item_id = ${id} and b.quantity <> 0 order by w.code, l.expiry_date nulls last, l.code, b.bucket`;
     const moves = await tx`select m.occurred_at, m.movement_type, m.bucket, m.quantity::text as qty, m.reason_code, w.code as wh, l.code as lot, m.ref_type from supply.movements m join supply.warehouses w on w.id = m.warehouse_id join supply.lots l on l.id = m.lot_id
       where m.item_id = ${id} order by m.id desc limit 40`;
@@ -42,6 +43,11 @@ export default async function Item({ params, searchParams }: { params: Promise<{
       <Section title="Lots by warehouse" description="FEFO: the lot that expires first is used first.">
         <Table><thead><tr><Th>Warehouse</Th><Th>Lot</Th><Th>Supplier lot</Th><Th>Expiry</Th><Th>QC</Th><Th>State</Th><Th className="text-right">Quantity</Th><Th className="text-right">Unit cost</Th></tr></thead>
           <tbody>{lots.map((l, i) => <tr key={i}><Td>{l.wh}</Td><Td>{l.code}</Td><Td>{l.supplier_lot ?? '—'}</Td><Td>{l.expiry ?? '—'}</Td><Td><StatusBadge s={l.qc_status} /></Td><Td>{label(l.bucket)}</Td><Td className="text-right"><Qty v={l.qty} unit={u} /></Td><Td className="text-right">{l.cost ? <><Money v={Number(l.cost) * (u === 'g' ? 1000 : 1)} cur={cur} />/{u === 'g' ? 'kg' : u}</> : '—'}</Td></tr>)}</tbody></Table>
+        {staff.caps.configure && [...new Map(lots.filter((l) => l.cost === null).map((l) => [l.lot_id, l.code])).entries()].map(([lotId, code]) => (
+          <form key={lotId} action={setLotCostAction} className="flex flex-wrap items-end gap-3 border-t border-line p-5">
+            <input type="hidden" name="lotId" value={lotId} /><input type="hidden" name="back" value={`/supply/inventory/${id}`} />
+            <Label>Cost of lot {code} ({cur} per {u})<Input name="unitCost" inputMode="decimal" required /></Label><Button variant="outline">Save cost</Button>
+          </form>))}
       </Section>
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Suppliers">

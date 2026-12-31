@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { asSystem, makeTenant } from './helpers';
 import { setKit, setOrderStock, syncOrderStock, type OrderStockResult } from '@/modules/supply/orders';
-import { addStock } from '@/modules/supply/operations';
+import { addStock, setLotCost } from '@/modules/supply/operations';
 import { queueImports } from '@/modules/track/automations/engine';
 import type { Ctx } from '@/modules/supply/access';
 
@@ -100,6 +100,13 @@ describe('stock from Shopify orders', () => {
     await order(1008, [['Resin', 99]]);
     expect(await sync()).toMatchObject({ reserved: 1 });
     expect(await asSystem((tx) => tx`select * from supply.balance_mismatches(${T.brandId})`)).toHaveLength(0);
+  });
+  it('takes the cost of a lot once, when it was unknown', async () => {
+    const [l] = await asSystem((tx) => tx`select id from supply.lots where item_id = ${id.R!}`);
+    await expect(asSystem((tx) => setLotCost(tx, ctx, l!.id, '0'))).rejects.toThrow(/above zero/);
+    await asSystem((tx) => setLotCost(tx, ctx, l!.id, '1000'));
+    expect(await asSystem((tx) => tx`select unit_cost_minor::int as c from supply.lots where id = ${l!.id}`)).toEqual([{ c: 100000 }]);
+    await expect(asSystem((tx) => setLotCost(tx, ctx, l!.id, '900'))).rejects.toThrow(/already has a cost/);
   });
   it('is refused for a demo workspace', async () => {
     await asSystem((tx) => tx`update supply.settings set is_demo = true where brand_id = ${T.brandId}`);
