@@ -10,7 +10,7 @@ export default async function GrowthLayout({ children }: { children: React.React
   const staff = await requireStaff();
   const [st] = staff.brand ? await asUser(staff.userId, (tx) => tx`select is_demo from growth.settings where brand_id = ${staff.brand!.id}`) : [];
   return (
-    <ErpShell staff={staff} module="marketing" title="Madvert Growth" tagline="Intelligence Behind Profitable Growth." nav={GROWTH_NAV} quick={QUICK_ACTIONS}
+    <ErpShell staff={staff} module="marketing" title="Madvert Growth" tagline="Advertising and marketing" nav={GROWTH_NAV} quick={QUICK_ACTIONS}
       search={{ action: '/marketing/creatives', placeholder: 'Search creatives, hooks, angles, tags' }}
       banner={st?.is_demo ? <div className="bg-fuchsia-600 px-4 py-1.5 text-center text-xs font-semibold text-white">{DEMO_NOTICE}</div> : null}>
       {children}

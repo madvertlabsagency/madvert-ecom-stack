@@ -17,7 +17,7 @@ export function Flash({ sp }: { sp: Record<string, string | undefined> }) {
 /** Headline number. `href` drills down into the records behind it; `hint` explains it in plain words. */
 export function Kpi({ label, value, cur, hint, href, sub, tone }: { label: string; value: number | null; cur: string; hint: string; href?: string; sub?: React.ReactNode; tone?: 'provisional' }) {
   const body = (
-    <Card className="h-full p-4 transition-colors hover:border-electric">
+    <Card className="h-full p-4 lift">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-muted" title={hint}>{label}</p>
         {tone === 'provisional' && <Badge tone="warn" title="Some costs are missing, so this may be overstated">Provisional</Badge>}
@@ -49,7 +49,7 @@ export function PeriodPicker({ period, action, extra }: { period: Period; action
 export function Section({ title, description, children, action }: { title: string; description?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <Card className="mb-6">
-      <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+      <div className="flex items-start justify-between gap-4 rounded-t-2xl border-b border-line head-tint px-5 py-4">
         <div><h2 className="text-sm font-bold">{title}</h2>{description && <p className="mt-0.5 text-xs text-muted">{description}</p>}</div>{action}
       </div>
       {children}

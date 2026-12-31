@@ -34,7 +34,8 @@ Honest status of every feature in the Madvert Profit brief. ✅ done · 🟡 par
 | Integrations centre with honest statuses | ✅ | ✅ | — | — | 🟡 | 🟡 |  |
 | Finance audit log | ✅ | ✅ | ✅ | — | ✅ | 🟡 |  |
 | Command palette / search | ✅ | ✅ | — | — | 🟡 | 🟡 |  |
-| Shopify order, refund and payout import | ⬜ | ⬜ | 🟡 columns ready | ⬜ | ⬜ | ⬜ | Phase 3 |
+| Shopify orders as sales | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| Shopify payout import | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | Phase 3 |
 | Madvert Track courier charges, RTO, COD settlements | ⬜ | ⬜ | 🟡 source columns | 📄 contract v1 | ⬜ | ⬜ | Phase 3; courier docs in Track |
 | COD reconciliation | ⬜ | ⬜ | 🟡 COD receivable account | ⬜ | ⬜ | ⬜ | Phase 3 |
 | Bank statement import and matching | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | Phase 3 |

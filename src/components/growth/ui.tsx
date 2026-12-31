@@ -45,7 +45,7 @@ export function Source({ children }: { children: React.ReactNode }) { return <sp
 export function KV({ k, v }: { k: React.ReactNode; v: React.ReactNode }) { return <div className="flex justify-between gap-4 border-b border-line py-1.5 text-sm last:border-0"><span className="text-muted">{k}</span><span className="text-right font-semibold">{v}</span></div>; }
 export function Tile({ label, value, delta, hint, href, tone }: { label: string; value: React.ReactNode; delta?: React.ReactNode; hint?: string; href?: string; tone?: 'bad' | 'warn' | 'ok' }) {
   const body = (
-    <Card className={cn('h-full p-4 transition-colors hover:border-electric', tone === 'bad' && 'border-red-300', tone === 'warn' && 'border-amber-300')}>
+    <Card className={cn('h-full p-4 lift', tone === 'bad' && 'border-red-300', tone === 'warn' && 'border-amber-300')}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-lg font-extrabold">{value}</p>
       <div className="mt-0.5 flex items-center justify-between gap-2">{delta}{hint && <span className="text-[10px] text-muted">{hint}</span>}</div>

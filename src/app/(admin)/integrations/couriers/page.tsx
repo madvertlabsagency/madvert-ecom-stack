@@ -24,7 +24,7 @@ export default async function CourierConnections() {
   return (
     <>
       <PageHeader title="Courier connections" description="Link each courier you use. Shopify tracking-company names route Shopify fulfillments to the right connection." />
-      <Notice tone="warn">Leopards, PostEx, Trax and Insta World are listed as <b>awaiting documentation</b>. Their API adapters will be built from the official documentation you requested. Until then, use manual updates, CSV import, Shopify fulfillment events or the generic signed webhook.</Notice>
+      <Notice tone="warn">Connect Insta World on the <a className="font-semibold underline" href="/connections">Connections</a> page. Leopards, PostEx and Trax are <b>awaiting documentation</b>. Their API adapters will be built from the official documentation you requested. For those couriers, use manual updates, CSV import, Shopify fulfillment events or the generic signed webhook.</Notice>
       <div className="grid gap-4 xl:grid-cols-2">
         {conns.map((c) => (
           <Card key={c.id}>

@@ -86,6 +86,31 @@ test.describe.serial('Madvert Supply end to end', () => {
     expect((await pdf.body()).subarray(0, 4).toString()).toBe('%PDF');
   });
 
+  test('opens on the apps screen and each app shows only its own menu', async () => {
+    await page.goto(`${APP}/`);
+    await expect(page).toHaveURL(/\/apps$/);
+    for (const name of ['Madvert Profit', 'Madvert Supply', 'Madvert Growth', 'Madvert Engage', 'Madvert Research', 'Madvert Track']) await expect(page.getByRole('link', { name })).toBeVisible();
+    await page.getByRole('link', { name: 'Madvert Profit' }).click();
+    await expect(page).toHaveURL(/\/profit/);
+    await expect(page.locator('[data-app="finance"]').first()).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Madvert|Supply chain|Marketing/ })).toHaveCount(0);
+    await page.getByRole('link', { name: 'All apps' }).click();
+    await expect(page).toHaveURL(/\/apps$/);
+    await page.goto(`${APP}/logistics`);
+    await expect(page).toHaveURL(/\/track$/);
+  });
+
+  test('connections explain each key and refuse a wrong one without saving it', async () => {
+    await page.goto(`${APP}/connections`);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Connections' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByText('Not connected', { exact: true })).toHaveCount(3);
+    await page.getByPlaceholder('iw_…').fill('not-an-insta-key');
+    await page.getByRole('button', { name: 'Connect InstaWorld' }).click();
+    await expect(page.getByText('An InstaWorld API key starts with iw_.')).toBeVisible();
+    await expect(page.getByText('Not connected', { exact: true })).toHaveCount(3);
+    expect(await page.getByPlaceholder('iw_…').inputValue()).toBe('');
+  });
+
   test('the ERP shell ties departments together', async () => {
     await page.goto(`${APP}/dashboard`);
     await expect(page.getByRole('heading', { name: 'Executive Command Center' })).toBeVisible();

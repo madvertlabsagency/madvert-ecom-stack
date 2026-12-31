@@ -19,6 +19,11 @@ Everything here is done on the **unpublished test theme first**. Merging the the
    are cached encrypted and refreshed automatically. No token is ever stored in the theme.
 
 ## 2. Connect in the admin
+**Simplest:** Company → **Connections** → paste the store address, Client ID and Client secret. They are tested, stored
+encrypted for that store, and the last 60 days of orders import at once; changes are then picked up every 15 minutes even
+without webhooks. The steps below use server-wide credentials instead. Only `read_orders` is required: product and customer
+IDs are requested only when `read_products` / `read_customers` were granted.
+
 Admin → Shopify connections → add `r0ep6h-9p.myshopify.com` → **Verify connection** (marked verified only after a
 live authenticated API call) → **Import orders** (default 60 days). New orders then arrive by webhook.
 

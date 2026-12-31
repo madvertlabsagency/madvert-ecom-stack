@@ -36,6 +36,9 @@ sale line stores the cost used (a snapshot), so reports never silently re-price 
 the sale date, the sale is marked **cost missing** and every affected report says **provisional**; the cost is never
 assumed to be zero.
 
+**Typical costs** (Accounts & periods) are rates the owner states, such as courier per parcel. They feed only the labelled
+estimate on the dashboard and are never posted; once the real cost is recorded in a period its estimate is dropped.
+
 ## Taxes
 
 Sales tax collected is a liability (Output tax). Tax on a supplier bill is either recoverable (Input tax asset) or

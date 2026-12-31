@@ -10,7 +10,7 @@ export default async function SupplyLayout({ children }: { children: React.React
   const staff = await requireStaff();
   const [st] = staff.brand ? await asUser(staff.userId, (tx) => tx`select is_demo from supply.settings where brand_id = ${staff.brand!.id}`) : [];
   return (
-    <ErpShell staff={staff} module="supply" title="Madvert Supply" tagline="From Raw Material to Ready-to-Sell." nav={SUPPLY_NAV} quick={QUICK_ACTIONS}
+    <ErpShell staff={staff} module="supply" title="Madvert Supply" tagline="Stock and operations management" nav={SUPPLY_NAV} quick={QUICK_ACTIONS}
       search={{ action: '/supply/inventory', placeholder: 'Search SKUs, materials, products' }}
       banner={st?.is_demo ? <div className="bg-fuchsia-600 px-4 py-1.5 text-center text-xs font-semibold text-white">{DEMO_NOTICE}</div> : null}>
       {children}

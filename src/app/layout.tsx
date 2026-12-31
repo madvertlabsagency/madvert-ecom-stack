@@ -1,13 +1,19 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Madvert Track', template: '%s · Madvert Track' },
-  description: 'Shipment tracking and logistics intelligence by Madvert Labs',
+  title: { default: 'Madvert', template: '%s · Madvert' },
+  description: 'Madvert apps by Madvert Labs',
+  // Under /brand so a phone can read them before anyone signs in (see the matcher in src/proxy.ts).
+  manifest: '/brand/app.webmanifest',
+  icons: { icon: '/brand/earthly-elementals-mark.png', apple: '/brand/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'EE Apps', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
 };
 
-const themeScript = `try{if(localStorage.getItem('mt-theme')==='dark'||(!localStorage.getItem('mt-theme')&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
+export const viewport: Viewport = { themeColor: '#ffffff' };
+
+const themeScript = `try{if(localStorage.getItem('mt-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

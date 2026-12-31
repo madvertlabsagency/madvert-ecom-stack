@@ -1,6 +1,6 @@
 export const NAV: { group: string; items: { label: string; href: string }[] }[] = [
   { group: 'Control tower', items: [
-    { label: 'Overview', href: '/' },
+    { label: 'Overview', href: '/track' },
     { label: 'All shipments', href: '/shipments' },
     { label: 'Awaiting fulfillment', href: '/shipments?view=awaiting' },
     { label: 'In transit', href: '/shipments?view=in_transit' },
@@ -21,8 +21,7 @@ export const NAV: { group: string; items: { label: string; href: string }[] }[] 
     { label: 'Notification templates', href: '/notifications/templates' },
     { label: 'Automation rules', href: '/automations' },
   ] },
-  { group: 'Brand', items: [
-    { label: 'Brand management', href: '/brands' },
+  { group: 'Storefront', items: [
     { label: 'Tracking page designer', href: '/designer' },
   ] },
   { group: 'Integrations', items: [
@@ -31,8 +30,6 @@ export const NAV: { group: string; items: { label: string; href: string }[] }[] 
   ] },
   { group: 'Administration', items: [
     { label: 'Setup wizard', href: '/setup' },
-    { label: 'Team and permissions', href: '/team' },
-    { label: 'Audit logs', href: '/audit' },
     { label: 'System health', href: '/health' },
     { label: 'Settings', href: '/settings' },
   ] },

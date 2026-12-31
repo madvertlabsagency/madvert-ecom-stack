@@ -33,7 +33,7 @@ export default async function Shipments({ searchParams }: { searchParams: Promis
         </>} />
       <nav className="mb-3 flex flex-wrap gap-1" aria-label="Shipment views">
         {Object.entries(VIEWS).map(([k, v]) => (
-          <a key={k} href={`/shipments?view=${k}`} className={`rounded-full px-3 py-1 text-xs font-semibold ${k === view ? 'bg-navy text-white dark:bg-electric dark:text-navy' : 'border border-line bg-surface'}`}>{v.title}</a>
+          <a key={k} href={`/shipments?view=${k}`} className={`rounded-full px-3 py-1 text-xs font-semibold ${k === view ? 'fill-accent text-white dark:bg-electric dark:text-navy' : 'border border-line bg-surface'}`}>{v.title}</a>
         ))}
       </nav>
       <FilterBar sp={{ ...sp, view }} couriers={couriers} show={['q', 'date', 'courier', 'city', 'status']} />

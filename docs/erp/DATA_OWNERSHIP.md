@@ -5,7 +5,7 @@ One owner per entity. "Reads" means a direct read inside the same database under
 | Entity | Owner | Table(s) | Other modules |
 |---|---|---|---|
 | Users, organizations, brands, roles | Core | `core.*` | everyone reads |
-| Shopify connection and tokens | Core | `core.stores`, `core.integration_connections`, `core.integration_secrets` | Track uses it; Supply sync (not built) will reuse it |
+| Shopify connection and tokens | Core | `core.stores`, `core.integration_connections`, `core.integration_secrets` | Track uses it; Supply reads the orders Track imports; pushing stock to Shopify is not built |
 | Customer orders and shipments, couriers, COD settlement | Track | `track.*` | Executive reads COD/exceptions |
 | Chart of accounts, journal, bills, payments, P&L | Profit | `profit.*` | Supply requests via `supply.finance.v1` |
 | Financial identity of a supplier (vendor/party) | Profit | `profit.parties` | Supply links its supplier profile 1:1 (`supply.suppliers.profit_party_id`, unique) |

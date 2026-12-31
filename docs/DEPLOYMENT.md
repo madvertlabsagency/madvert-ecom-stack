@@ -32,6 +32,17 @@ Sign in with a bootstrap email → Brands: create organization, then brand "Eart
 ## 4. Shopify + theme
 Follow docs/SHOPIFY_SETUP.md. Theme changes go to an **unpublished** theme first; publish only after sign-off.
 
+## ERP deployment (Profit, Supply, Growth, Engage, Research, Track admin)
+Two Vercel projects use this repo. `madvert-ecom-stack` runs live storefront tracking in lean mode (`MT_MODE=lean`, no
+database); do not change its settings for the ERP. `madvert-erp` runs everything else in full mode:
+- Database: Supabase project "Madvert ERP" (Mumbai). The app connects through the transaction pooler as its own role
+  `madvert_app` (login, bypassrls, member of `authenticated` and `service_role`, owns the app schemas), not as `postgres`.
+- Build command: `node scripts/migrate.mjs && next build`. New migrations are applied on deploy, each once.
+  `MIGRATIONS_SKIP_STORAGE=1` is set because only `postgres` can create policies on `storage.objects`; when a new migration
+  has a storage block, the build log says so and it must be run once in the SQL editor.
+- Until the repo is connected in that Vercel project (Settings > Git), a push does not deploy it: run `vercel deploy --prod`.
+- Staff logins: Supabase > Authentication > Users > Add user (Auto Confirm), then invite the same email under Team.
+
 ## Rollback
 Admin: Settings → pause all automations (emergency stop) and keep messaging off. Theme: republish the previous
 theme (or remove the header/footer links in the editor). App: Vercel instant rollback. Database migrations are

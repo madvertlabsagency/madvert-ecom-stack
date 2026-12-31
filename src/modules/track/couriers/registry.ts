@@ -1,4 +1,5 @@
 import { genericAdapter } from './generic';
+import { instaworldAdapter } from './instaworld';
 import type { CourierAdapter } from './types';
 
 const manual: CourierAdapter = {
@@ -14,7 +15,7 @@ const shopifyEvents: CourierAdapter = {
 };
 
 /**
- * Couriers Earthly Elementals uses. Their official API documentation has been requested; until it arrives the
+ * Couriers whose official API documentation has not arrived. Their official API documentation has been requested; until then the
  * adapters expose no capabilities and cannot be verified. Do not add URLs or fields from unofficial sources.
  */
 function awaitingDocs(code: string, name: string): CourierAdapter {
@@ -28,7 +29,7 @@ export const ADAPTERS: Record<string, CourierAdapter> = {
   leopards: awaitingDocs('leopards', 'Leopards Courier'),
   postex: awaitingDocs('postex', 'PostEx'),
   trax: awaitingDocs('trax', 'Trax'),
-  instaworld: awaitingDocs('instaworld', 'Insta World'),
+  instaworld: instaworldAdapter,
 };
 
 export function adapterFor(code: string): CourierAdapter | null {

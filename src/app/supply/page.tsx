@@ -1,7 +1,7 @@
 import { asUser } from '@/core/db';
 import { requireSupply } from '@/modules/supply/context';
 import { dashboard, calendar, replenishmentPlan } from '@/modules/supply/insight';
-import { Badge, LinkButton, PageHeader, Table, Td, Th } from '@/components/ui';
+import { Badge, LinkButton, Notice, PageHeader, Table, Td, Th } from '@/components/ui';
 import { Flash, Help, Money, Qty, Section, Stat, StatusBadge } from '@/components/supply/ui';
 import { ValueBars, SpendBars } from '@/components/supply/charts';
 import { QUICK_ACTIONS } from './nav';
@@ -12,7 +12,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const staff = await requireSupply();
   const cur = staff.settings.currency;
-  const { d, cal, plan } = await asUser(staff.userId, async (tx) => ({ d: await dashboard(tx, staff.brand.id, staff.today), cal: await calendar(tx, staff.brand.id, staff.today), plan: await replenishmentPlan(tx, staff.brand.id, staff.today) }));
+  const { d, cal, plan, review } = await asUser(staff.userId, async (tx) => ({
+    review: ((await tx`select orders_review as r from supply.settings where brand_id = ${staff.brand.id}`)[0]?.r ?? []) as { order: string; why: string }[],
+    d: await dashboard(tx, staff.brand.id, staff.today), cal: await calendar(tx, staff.brand.id, staff.today), plan: await replenishmentPlan(tx, staff.brand.id, staff.today) }));
   const risky = plan.filter((p) => ['stockout', 'critical', 'reorder'].includes(p.status));
   const fin = d.items.filter((i) => i.kind === 'finished_good');
   return (
@@ -20,6 +22,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <PageHeader title="Supply Command Center" description={`${staff.brand.name} · ${staff.today} · quantities are kept per item in their own unit and never summed across units.`}
         actions={QUICK_ACTIONS.slice(0, 4).map((a) => <LinkButton key={a.href} href={a.href} size="sm" variant="outline">{a.label}</LinkButton>)} />
       <Flash sp={sp} />
+      {review.length > 0 && <div className="mb-6"><Notice tone="warn"><b>Shopify orders that need you</b><ul className="mt-1 list-disc pl-5">{review.map((r) => <li key={r.order}>{r.order}: {r.why}</li>)}</ul></Notice></div>}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Total inventory value" value={<Money v={d.valueTotal} cur={cur} />} hint={d.valueKnown ? 'At lot cost (landed). Includes own stock in transit, excludes damaged.' : 'Some lots have no cost yet: value is understated.'} href="/supply/reports" />
         <Stat label="Raw materials" value={<Money v={d.valueRaw} cur={cur} />} href="/supply/inventory?kind=raw_material" />

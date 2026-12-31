@@ -53,6 +53,15 @@ export async function reserve(tx: Tx, ctx: Ctx, a: { itemId: string; warehouseId
   return picks;
 }
 
+/** Enters the cost of a lot that was added before its cost was known. A cost already recorded is never changed here. */
+export async function setLotCost(tx: Tx, ctx: Ctx, lotId: string, unitCost: string) {
+  const cost = decimal.parse(unitCost);
+  if (q(cost) <= 0n) throw new Error('Enter a cost above zero');
+  const [l] = await tx`update supply.lots set unit_cost_minor = ${s(q(cost) * 100n)} where id = ${lotId} and brand_id = ${ctx.brandId} and unit_cost_minor is null returning code`;
+  if (!l) throw new Error('This lot already has a cost');
+  await log(tx, ctx, 'lot.cost_set', 'lot', lotId, { code: l.code, unitCost: cost });
+}
+
 /** Customer order shipped: reserved stock leaves inventory (Shopify already decremented its own count). */
 export async function shipReserved(tx: Tx, ctx: Ctx, a: { itemId: string; warehouseId: string; qty: Q; refType: string; refId: string; key?: string }) {
   const op = await openOp(tx, ctx, 'ship', { type: a.refType, id: a.refId }, a.key);

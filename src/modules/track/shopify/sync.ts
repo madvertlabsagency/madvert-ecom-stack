@@ -37,11 +37,11 @@ export async function upsertShopifyOrder(tx: Tx, brandId: string, storeId: strin
   const [row] = await tx`
     insert into track.orders (brand_id, store_id, source, external_id, order_number, shopify_customer_id, customer_first_name,
       email_hash, phone_hash, phone_last4, contact_email, contact_phone, marketing_consent, ship_city, ship_province, ship_country, currency,
-      total_amount, payment_gateway, is_cod, financial_status, fulfillment_status, order_status, cancelled_at, placed_at, shopify_updated_at)
+      total_amount, payment_gateway, is_cod, financial_status, fulfillment_status, order_status, cancelled_at, placed_at, shopify_updated_at, amounts)
     values (${brandId}, ${storeId}, 'shopify', ${o.externalId}, ${o.name}, ${o.customerId}, ${o.firstName},
       ${v.email_hash}, ${v.phone_hash}, ${v.phone_last4}, ${o.email}, ${o.phone}, ${o.marketingConsent}, ${o.city}, ${o.province}, ${o.country}, ${o.currency},
       ${o.total}, ${o.gateways.join(', ') || null}, ${isCod}, ${o.financialStatus}, ${o.fulfillmentStatus}, ${orderStatus},
-      ${ts(o.cancelledAt)}, ${new Date(o.createdAt)}, ${updatedAt})
+      ${ts(o.cancelledAt)}, ${new Date(o.createdAt)}, ${updatedAt}, ${o.amounts ? tx.json(o.amounts as never) : null})
     on conflict (brand_id, source, external_id) do update set
       order_number = excluded.order_number, shopify_customer_id = excluded.shopify_customer_id,
       customer_first_name = excluded.customer_first_name,
@@ -51,7 +51,8 @@ export async function upsertShopifyOrder(tx: Tx, brandId: string, storeId: strin
       ship_city = excluded.ship_city, ship_province = excluded.ship_province, ship_country = excluded.ship_country,
       currency = excluded.currency, total_amount = excluded.total_amount, payment_gateway = excluded.payment_gateway, is_cod = excluded.is_cod,
       financial_status = excluded.financial_status, fulfillment_status = excluded.fulfillment_status, order_status = excluded.order_status,
-      cancelled_at = excluded.cancelled_at, shopify_updated_at = excluded.shopify_updated_at
+      cancelled_at = excluded.cancelled_at, shopify_updated_at = excluded.shopify_updated_at,
+      amounts = coalesce(excluded.amounts, track.orders.amounts)
     returning id, (xmax = 0) as created`;
   const orderId = row!.id as string;
   const created = Boolean(row!.created);

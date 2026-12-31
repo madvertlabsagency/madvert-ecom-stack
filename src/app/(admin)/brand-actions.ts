@@ -183,7 +183,7 @@ export async function loadDemoData() {
     await seedDemo(tx, staff.brand.id);
     await audit(tx, { brandId: staff.brand.id, action: 'demo.loaded' });
   });
-  redirect('/?demo=1');
+  redirect('/track?demo=1');
 }
 
 export async function clearDemoData() {
@@ -193,5 +193,5 @@ export async function clearDemoData() {
     await tx`delete from track.orders where brand_id = ${staff.brand.id} and is_demo`;
     await audit(tx, { brandId: staff.brand.id, action: 'demo.cleared' });
   });
-  redirect('/');
+  redirect('/track');
 }

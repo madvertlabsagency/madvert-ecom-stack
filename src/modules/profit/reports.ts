@@ -31,17 +31,28 @@ export async function accountTotals(tx: Tx, brandId: string, range: { from?: str
 const sumBy = (rows: AccountRow[], groups: ReportGroup[]) => rows.filter((r) => groups.includes(r.group)).reduce((s, r) => s + natural(r), 0);
 const linesOf = (rows: AccountRow[], groups: ReportGroup[]) => rows.filter((r) => groups.includes(r.group) && (r.debit || r.credit)).map((r) => ({ id: r.id, code: r.code, name: r.name, key: r.key, amount: natural(r) }));
 
-export interface Completeness { status: 'provisional' | 'unreconciled'; reasons: string[]; missingCostSales: number; pendingApprovals: number }
+export interface Completeness { status: 'provisional' | 'unreconciled'; reasons: string[]; missingCostSales: number; pendingApprovals: number; missingCosts: string[] }
+
+/** Costs every selling business has. With sales but none of these recorded, profit would look too high. */
+const EXPECTED_COSTS: [label: string, keys: string[]][] = [
+  ['Courier', ['courier_delivery', 'pickup', 'courier_deductions']], ['Meta Ads', ['meta_ads']], ['Tax on ads', ['advertising_tax']],
+  ['Team', ['salaries', 'freelancers']], ['Labor', ['manufacturing_labor']], ['Tools and subscriptions', ['software']],
+];
 
 export async function completeness(tx: Tx, brandId: string, from: string, to: string): Promise<Completeness> {
   const [r] = await tx`
     select (select count(*) from profit.transactions where brand_id = ${brandId} and kind in ('sale', 'return') and status = 'posted' and cost_status = 'missing' and txn_date between ${from} and ${to})::int as missing,
-           (select count(*) from profit.transactions where brand_id = ${brandId} and status = 'pending_approval' and txn_date between ${from} and ${to})::int as pending`;
+           (select count(*) from profit.transactions where brand_id = ${brandId} and status = 'pending_approval' and txn_date between ${from} and ${to})::int as pending,
+           (select count(*) from profit.transactions where brand_id = ${brandId} and kind = 'sale' and status = 'posted' and txn_date between ${from} and ${to})::int as sales,
+           (select coalesce(array_agg(distinct c.key), '{}') from profit.transactions t join profit.transaction_lines l on l.transaction_id = t.id join profit.categories c on c.id = l.category_id
+             where t.brand_id = ${brandId} and t.status = 'posted' and t.txn_date between ${from} and ${to}) as recorded`;
+  const missingCosts = r!.sales ? EXPECTED_COSTS.filter(([, keys]) => !keys.some((k) => (r!.recorded as string[]).includes(k))).map(([label]) => label) : [];
   const reasons: string[] = [];
-  if (r!.missing) reasons.push(`${r!.missing} sale(s) or return(s) have no product cost, so product costs and profit are understated.`);
+  if (r!.missing) reasons.push(`${r!.missing} sale(s) or return(s) have no product cost, so product costs are understated and profit is overstated.`);
   if (r!.pending) reasons.push(`${r!.pending} transaction(s) are waiting for approval and are not included.`);
+  if (missingCosts.length) reasons.push(`Amounts not entered yet for this period: ${missingCosts.join(', ')}. They are missing, not zero, so real profit is lower.`);
   reasons.push('Bank and courier reconciliations are not yet completed for this period.');
-  return { status: r!.missing || r!.pending ? 'provisional' : 'unreconciled', reasons, missingCostSales: r!.missing, pendingApprovals: r!.pending };
+  return { status: r!.missing || r!.pending ? 'provisional' : 'unreconciled', reasons, missingCosts, missingCostSales: r!.missing, pendingApprovals: r!.pending };
 }
 
 export interface ProfitAndLoss {

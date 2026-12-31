@@ -1,6 +1,9 @@
 # Shopify and Supply
 
-**Status: inventory sync is not built.** Settings shows `Shopify sync: off`.
+**Orders to Supply stock: built.** In Supply > Settings, set what each bundle contains, then turn on "Stock from Shopify
+orders" from the moment the opening stock was counted. Products match by Shopify variant id, SKU, then exact name.
+
+**Supply stock to Shopify inventory: not built.** Nothing is written to Shopify.
 
 What exists: `supply.items` has Shopify product/variant/inventory-item id columns, warehouses have
 `fulfillment_enabled`, and `supply.settings.shopify_sync_mode` (`off` / `read_only` / `push_finished_goods`) is stored.

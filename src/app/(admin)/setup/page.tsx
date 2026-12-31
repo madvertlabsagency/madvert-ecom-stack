@@ -1,6 +1,5 @@
 import { requireStaff } from '@/core/auth';
 import { asUser } from '@/core/db';
-import { env } from '@/core/env';
 import { Badge, Card, CardBody, CardHeader, LinkButton, PageHeader } from '@/components/ui';
 
 export const metadata = { title: 'Setup wizard' };
@@ -8,7 +7,6 @@ export const metadata = { title: 'Setup wizard' };
 export default async function Setup() {
   const staff = await requireStaff();
   const b = staff.brand;
-  const e = env();
   const s = b ? await asUser(staff.userId, async (tx) => (await tx`
     select
       (select count(*) from core.organization_members where user_id = ${staff.userId})::int as orgs,
@@ -16,7 +14,7 @@ export default async function Setup() {
       (select count(*) from core.stores where brand_id = ${b.id})::int as stores,
       (select count(*) from core.stores where brand_id = ${b.id} and status = 'verified')::int as verified,
       (select count(*) from core.stores where brand_id = ${b.id} and last_order_sync_at is not null)::int as imported,
-      (select count(*) from track.courier_connections where brand_id = ${b.id} and provider_code <> 'manual')::int as couriers,
+      (select count(*) from track.courier_connections where brand_id = ${b.id} and provider_code <> 'manual' and status = 'verified')::int as couriers,
       (select count(*) from track.shipment_events e where e.brand_id = ${b.id} and e.source in ('courier_api', 'courier_webhook', 'shopify') and e.recorded_at > now() - interval '30 days')::int as synced,
       (select published_at is not null from track.brand_themes where brand_id = ${b.id}) as theme,
       (select count(*) from core.brand_domains where brand_id = ${b.id} and verified_at is not null and purpose <> 'myshopify')::int as domains,
@@ -28,10 +26,10 @@ export default async function Setup() {
     ['Create organization', (s?.orgs ?? 0) > 0 || staff.brands.length > 0, '/brands', 'A platform admin creates the organization.'],
     ['Create brand', Boolean(b), '/brands', 'Name, currency, time zone.'],
     ['Brand details and assets', Boolean(s?.assets), '/brands', 'Tracking page URL, support contacts, policy links, logo.'],
-    ['Connect Shopify store', (s?.stores ?? 0) > 0, '/integrations/shopify', 'Add the .myshopify.com domain.'],
-    ['Verify Shopify credentials', (s?.verified ?? 0) > 0, '/integrations/shopify', `Needs the Dev Dashboard app credentials${e.SHOPIFY_CLIENT_ID ? '' : ' (not set yet)'}. Verified only after a live API call succeeds.`],
+    ['Connect Shopify store', (s?.stores ?? 0) > 0, '/connections', 'Add the .myshopify.com domain.'],
+    ['Verify Shopify credentials', (s?.verified ?? 0) > 0, '/connections', `Paste the app’s Client ID and Client secret. Verified only after a live API call succeeds.`],
     ['Import orders and fulfillments', (s?.imported ?? 0) > 0, '/integrations/shopify', 'Imports the authorized history (60 days without read_all_orders).'],
-    ['Connect courier or aggregator', (s?.couriers ?? 0) > 0, '/integrations/couriers', 'Leopards, PostEx, Trax, Insta World await official API docs; generic webhook available now.'],
+    ['Connect courier or aggregator', (s?.couriers ?? 0) > 0, '/connections', 'Paste the InstaWorld API key. Leopards, PostEx and Trax await official API docs.'],
     ['Verify tracking synchronization', (s?.synced ?? 0) > 0, '/health', 'At least one real courier/Shopify event received in the last 30 days.'],
     ['Configure tracking page', Boolean(s?.theme), '/designer', 'Publish the designer settings; install the theme template on the storefront.'],
     ['Connect custom domain', (s?.domains ?? 0) > 0, '/brands', 'For Earthly Elementals: verify earthlyelementals.pk (the tracking page lives on the storefront).'],

@@ -8,7 +8,7 @@ export function ImportForm({ action }: { action: (prev: ImportReport | null, f: 
     <div className="grid gap-4">
       <form action={formAction} className="flex flex-wrap items-center gap-3">
         <input type="file" name="file" accept=".csv,text/csv" required className="text-sm" />
-        <button disabled={pending} className="h-9 rounded-lg bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Importing…' : 'Import'}</button>
+        <button disabled={pending} className="h-9 rounded-xl fill-accent px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Importing…' : 'Import'}</button>
       </form>
       {report && (
         <div className="rounded-lg border border-line p-3 text-sm">

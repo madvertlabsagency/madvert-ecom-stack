@@ -8,7 +8,7 @@ export default async function Consent({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const staff = await requireEngage();
   const r = await read(staff, async (tx) => ({
-    summary: await tx`select channel, status, count(*)::int as n from engage.consent_current c join engage.customers cu on cu.id = c.customer_id and cu.status = 'active' where c.brand_id = ${staff.brand.id} group by 1, 2`,
+    summary: await tx`select c.channel, c.status, count(*)::int as n from engage.consent_current c join engage.customers cu on cu.id = c.customer_id and cu.status = 'active' where c.brand_id = ${staff.brand.id} group by 1, 2`,
     total: Number((await tx`select count(*)::int as n from engage.customers where brand_id = ${staff.brand.id} and status = 'active'`)[0]!.n),
     supp: await tx`select s.id, s.channel, s.reason, s.note, s.created_at, c.code, c.id as customer_id from engage.suppressions s left join engage.customers c on c.id = s.customer_id where s.brand_id = ${staff.brand.id} order by s.created_at desc limit 200`,
     recent: await tx`select e.channel, e.status, e.source, e.evidence, e.recorded_at, c.code, c.id from engage.consent_events e join engage.customers c on c.id = e.customer_id where e.brand_id = ${staff.brand.id} and e.source <> 'demo' order by e.recorded_at desc limit 50`,

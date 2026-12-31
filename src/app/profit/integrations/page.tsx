@@ -12,11 +12,12 @@ type Tone = 'ok' | 'warn' | 'neutral' | 'bad' | 'info';
 export default async function Integrations({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const staff = await requireFinance();
-  const [stores, [sheet], [outbox], [ai]] = await asUser(staff.userId, async (tx) => [
+  const [stores, [sheet], [outbox], [ai], [orders]] = await asUser(staff.userId, async (tx) => [
     await tx`select shop_domain, status, verified_at, last_order_sync_at from core.stores where brand_id = ${staff.brand.id}`,
     await tx`select * from profit.sheet_connections where brand_id = ${staff.brand.id}`,
     await tx`select count(*) filter (where status = 'pending')::int as pending, count(*) filter (where status = 'failed')::int as failed, count(*) filter (where status = 'synced')::int as synced from profit.sheet_outbox where brand_id = ${staff.brand.id}`,
     await tx`select count(*)::int as n, max(created_at) as last from profit.ai_usage where brand_id = ${staff.brand.id}`,
+    await tx`select (select count(*) from track.orders where brand_id = ${staff.brand.id} and source = 'shopify')::int as n, (select count(*) from profit.transactions where brand_id = ${staff.brand.id} and kind = 'sale' and source_system = 'shopify' and status = 'posted')::int as booked`,
   ] as const);
   let saEmail: string | null = null; // the service account's email is not a secret; it is what the workbook is shared with
   try { saEmail = depsFromEnv()?.account.client_email ?? null; } catch { saEmail = null; }
@@ -35,9 +36,9 @@ export default async function Integrations({ searchParams }: { searchParams: Pro
       <PageHeader title="Integrations" description="What is connected, what is waiting, and what each needs. A source shows as connected only after a real authenticated request succeeded." />
       <Flash sp={sp} />
       <div className="mb-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {card('Shopify', store?.status === 'verified' ? 'Store connected (Track)' : 'Not connected', store?.status === 'verified' ? 'info' : 'neutral',
+        {card('Shopify', store?.status === 'verified' ? 'Connected' : 'Not connected', store?.status === 'verified' ? 'ok' : 'neutral',
           <>{store ? <>Store {store.shop_domain} is connected in Madvert Track ({store.status}); Profit reuses that connection. </> : 'Connect the store once in Madvert Track. '}
-            Importing orders, refunds and transactions into the books is Phase 3 and not built yet, so no Shopify revenue is included.</>, 'docs/profit/SHOPIFY_SETUP.md')}
+            {orders!.booked} of {orders!.n} Shopify orders are in the books as sales (cancelled orders are not). Edits and cancellations update the sale; payments received and courier payouts are recorded by hand.</>, 'docs/profit/SHOPIFY_SETUP.md')}
         {card('Madvert Track', 'Contract defined', 'warn', 'Same database and login. Courier charges, RTO and verified COD settlements will flow in through the versioned contract (v1). Not yet posting to the books.', 'docs/profit/MADVERT_TRACK_INTEGRATION.md')}
         {card('Finance OS', 'Waiting for access', 'warn', 'The existing bookkeeping app was not found in the connected repositories. Until we inspect it, Madvert Profit keeps its own ledger and can export to it.', 'docs/profit/DATA_OWNERSHIP.md')}
         {card('Meta Marketing API', 'Not connected', 'neutral', 'Phase 4. Needs a Meta developer app (Madvert Profit), ads_read permission and a system-user token. Read-only; never changes campaigns or budgets.', 'docs/profit/META_APP_SETUP.md')}

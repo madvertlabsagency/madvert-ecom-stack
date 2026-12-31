@@ -13,6 +13,7 @@ import * as cat from '@/modules/supply/catalog';
 import * as proc from '@/modules/supply/procurement';
 import * as ops from '@/modules/supply/operations';
 import * as prod from '@/modules/supply/production';
+import { setKit, setOrderStock } from '@/modules/supply/orders';
 import { seedDemo, resetDemo } from '@/modules/supply/demo';
 import { sendToProfit, refreshFinanceStatuses } from '@/modules/supply/finance';
 import { q } from '@/modules/supply/qty';
@@ -111,12 +112,31 @@ export async function grantRoleAction(f: F) {
   });
 }
 
+export async function orderStockAction(f: F) {
+  const on = s(f, 'mode') === 'on';
+  await run('configure', '/supply/settings', on ? 'Shopify orders now take stock' : 'Shopify orders no longer take stock', async (tx, c) => {
+    if (!on) return setOrderStock(tx, c, null);
+    const at = s(f, 'from');
+    if (!at) return setOrderStock(tx, c, new Date());
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(at)) throw new Error('Enter a date and time');
+    const [r] = await tx`select (${at}::timestamp at time zone coalesce(timezone, 'Asia/Karachi')) as at from core.brands where id = ${c.brandId}`;
+    return setOrderStock(tx, c, new Date(r!.at));
+  });
+}
+export async function kitAction(f: F) {
+  const parts = [...f.entries()].filter(([k, v]) => k.startsWith('part:') && String(v).trim() && Number(v) !== 0).map(([k, v]) => ({ itemId: k.slice(5), qty: String(v).trim() }));
+  await run('configure', '/supply/settings', 'Bundle contents saved', (tx, c) => setKit(tx, c, s(f, 'bundleId'), parts));
+}
+
 // ---------------------------------------------------------------------------
 // Stock
 // ---------------------------------------------------------------------------
 export async function addStockAction(f: F) {
   await run('operate', s(f, 'back') || '/supply/inventory', 'Stock added', (tx, c) => ops.addStock(tx, c, { itemId: s(f, 'itemId'), warehouseId: s(f, 'warehouseId'), qty: s(f, 'qty'), unit: s(f, 'unit'), reason: s(f, 'reason') as never,
     unitCost: opt(f, 'unitCost'), costUnit: opt(f, 'unit'), lotCode: opt(f, 'lotCode'), supplierLot: opt(f, 'supplierLot'), expiryDate: s(f, 'expiryDate'), mfgDate: s(f, 'mfgDate'), note: opt(f, 'note'), idempotencyKey: opt(f, 'key') }), undefined, s(f, 'warehouseId'));
+}
+export async function setLotCostAction(f: F) {
+  await run('configure', s(f, 'back') || '/supply/inventory', 'Lot cost saved', (tx, c) => ops.setLotCost(tx, c, s(f, 'lotId'), s(f, 'unitCost').replace(/,/g, '')));
 }
 export async function reportDamageAction(f: F) {
   await run('operate', '/supply/damage', 'Damage recorded. It needs approval before it is written off.', (tx, c) => ops.reportDamage(tx, c, { itemId: s(f, 'itemId'), warehouseId: s(f, 'warehouseId'), qty: s(f, 'qty'), unit: s(f, 'unit'),

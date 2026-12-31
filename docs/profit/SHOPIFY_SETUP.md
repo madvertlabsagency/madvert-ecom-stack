@@ -1,18 +1,25 @@
 # Shopify
 
-**Status:** the store connection is shared with Madvert Track (`core.stores`, Shopify Dev Dashboard app, client
-credentials). Importing orders into the books is **not built yet** (Phase 3). See also `docs/SHOPIFY_SETUP.md` for
-connecting the store.
+**Status:** built. The store connection is shared with Madvert Track (`core.stores`); connect it once in **Connections**.
 
-## Today
+## What happens
 
-Record Shopify sales with **Record Sale** and put the Shopify order number in "Shopify order number". The same number
-cannot be recorded twice, and a future import will skip orders already recorded.
+- Track imports changed orders every 15 minutes and keeps Shopify's money breakdown in `track.orders.amounts` (current
+  quantities, so edits and removed items are already reflected).
+- The job `profit.shopify_sales` (`src/modules/profit/shopify.ts`) books each order once as a sale on the order date,
+  with `source_system='shopify'` and `source_ref='order:<Shopify id>'`. Cancelled orders are not booked.
+- Lines are matched to products by variant ID, then SKU, then exact product name. No match or no cost in force: the sale
+  is marked **cost missing**, never zero.
+- When the order changes, or a missing cost is entered with a start date on or before the order, the sale is voided
+  (reversed) and booked again. A cost that was already known never re-prices a past sale.
+- Sales are owed by **Shopify customers** until a payment is recorded: Shopify does not say which bank account was paid.
 
-## Phase 3 plan (to be built from Shopify's Admin GraphQL documentation)
+## Left to a person
 
-- Import orders, refunds and Shopify Payments payouts with the existing app token, read-only scopes.
-- Map line items to products by variant ID (`profit.products.shopify_variant_id`).
-- Revenue recognition per brand setting (on order, or on fulfilment for COD).
-- Payouts reconcile against the bank account; Shopify fees become payment fees.
-- Every imported record uses `source_system='shopify'` and the Shopify GID as `source_ref`.
+The job result lists orders under `review` and leaves them untouched when: the amounts do not add up, prices include
+tax, the currency differs from the books, the period is closed, or payments or returns are recorded against the sale.
+A sale recorded by hand with the same order number, or an imported sale a person voided, is respected.
+A COD parcel that comes back counts as revenue until the order is cancelled in Shopify or a return is recorded.
+Payouts and money-only refunds are not imported.
+
+Revenue is recognized on the order date (`on_sale`), the only basis built.
