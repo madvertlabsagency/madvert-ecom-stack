@@ -25,7 +25,7 @@ The Shopify app's "location key" does not work here.
 1. [dev.shopify.com](https://dev.shopify.com) → **Apps** → **Create app** → name "Order Tracking".
 2. **Versions → Create a version**:
    - App URL: `https://madvert-ecom-stack.vercel.app/` (your Vercel production URL, see step 3)
-   - Scopes: `read_orders`
+   - Scopes: `read_orders` (the COD order form also needs `write_orders`, `read_products`, `read_discounts`, see COD_FORM.md)
    - App proxy: prefix `apps`, subpath `track`, proxy URL `https://madvert-ecom-stack.vercel.app/api/proxy`
    - **Release**.
 3. **Install app** → Earthly Elementals store.

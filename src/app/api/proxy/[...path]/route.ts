@@ -4,6 +4,7 @@ import { verifyProxySignature } from '@/modules/track/shopify/hmac';
 import { lookupOrder, viewByToken } from '@/modules/track/public';
 import { findShop, isLeanMode } from '@/modules/track/lean/config';
 import { leanLookup, leanView } from '@/modules/track/lean/view';
+import { codCode, codOrder, codStart } from '@/modules/track/lean/cod';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
  * Storefront API behind the Shopify App Proxy:
  *   https://earthlyelementals.pk/apps/track/lookup   POST {order, contact}
  *   https://earthlyelementals.pk/apps/track/view     POST {token}
+ *   https://earthlyelementals.pk/apps/track/cod/{start,code,order}   POST: the store's own COD order form (docs/COD_FORM.md)
  * Shopify signs every proxied request; we verify the signature and resolve the brand from the `shop` parameter.
  * Responses are never cached or indexed.
  */
@@ -31,6 +33,12 @@ async function handleLean(req: Request, path: string[]) {
   let body: Record<string, unknown> = {};
   try { body = (await req.json()) as Record<string, unknown>; } catch { return fail(400, 'invalid'); }
   try {
+    if (action === 'cod/start') return NextResponse.json(codStart(shop, ip), { headers });
+    if (action === 'cod/code') return NextResponse.json(await codCode(shop, body, ip), { headers });
+    if (action === 'cod/order') {
+      const r = await codOrder(shop, body, ip);
+      return NextResponse.json(r, { status: r.ok ? 200 : r.error === 'invalid' ? 400 : r.error === 'limit' ? 429 : 409, headers });
+    }
     const out = action === 'lookup' ? await leanLookup(shop, body, ip, customerId)
       : action === 'view' ? await leanView(shop, String(body.token ?? ''), ip)
       : ({ ok: false, error: 'not_found' } as const);
