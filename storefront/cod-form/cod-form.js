@@ -189,6 +189,39 @@
     fbq('init', pixel, { em: who.email.toLowerCase(), ph: '92' + who.phone.replace(/\D/g, '').slice(-10), fn: who.firstName.toLowerCase(), ln: who.lastName.toLowerCase(), ct: who.city.toLowerCase().replace(/[^a-z]/g, ''), country: 'pk' });
     fbq('trackSingle', pixel, 'Purchase', pixelData(order.totalMinor), { eventID: order.eventId });
   }
+
+  /* ---------- Klaviyo: reminder for people who leave the form ----------
+     Shopify's "Checkout Started" never happens here, so the form reports its own "Started COD Order" once per visit.
+     Only for visitors Klaviyo already knows, or who ticked the reminder box (unticked by default); anyone else's
+     details stay in the form. The tick is stored in Klaviyo as email consent. Off without a list id in the theme settings. */
+  var K = { site: dlg.dataset.klaviyoSite, list: dlg.dataset.klaviyoList }, optin = $('[data-cod-optin]'), kTimer = 0, kAsked = false;
+  function kOn() { return !!(K.list && K.site && window.klaviyo && window.klaviyo.track && pixelAllowed()); }
+  function kEmail() { var v = form.elements.email.value.trim(), d = v.split('@')[1]; return optin && optin.checked && !CHECK.email(v) && !TYPOS[d.toLowerCase()] ? v.toLowerCase() : ''; }
+  function subscribe(email) {
+    if (store('eeCodSub') === email) return; store('eeCodSub', email);
+    fetch('https://a.klaviyo.com/client/subscriptions?company_id=' + encodeURIComponent(K.site), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/vnd.api+json', Accept: 'application/vnd.api+json', revision: '2026-10-15' },
+      body: JSON.stringify({ data: { type: 'subscription', attributes: { custom_source: 'COD order form', profile: { data: { type: 'profile', attributes: { email: email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } } } } }, relationships: { list: { data: { type: 'list', id: K.list } } } } }) })
+      .then(function (r) { if (!r.ok) store('eeCodSub', null); }, function () { store('eeCodSub', null); });
+  }
+  function startedData() {
+    var back = location.origin + (fromCart ? root : location.pathname) + '?cod=' + items.map(function (i) { return i.v + ':' + i.q; }).join(',');
+    var lines = items.map(function (i) { var img = i.i && i.i.indexOf('//') === 0 ? 'https:' + i.i : i.i; img = img && img.replace(/width=\d+/, 'width=400').replace(/height=\d+/, 'height=400');
+      return { quantity: i.q, line_price: unit(i, i.q) * i.q / 100, product: { id: i.p, title: i.t, images: [{ src: img }] } }; });
+    return { $value: total() / 100, $event_id: 'cod_' + Date.now(), currency: 'PKR', Items: items.map(function (i) { return i.t; }), checkout_url: back, line_items: lines, $extra: { checkout_url: back, line_items: lines } };
+  }
+  function remind() {
+    clearTimeout(kTimer);
+    if (finished || busy || !items.length || store('eeCodK') || !kOn()) return;
+    var data = startedData(), email = kEmail(), send = function () { store('eeCodK', '1'); klaviyo.track('Started COD Order', data); };
+    if (email) { klaviyo.identify({ email: email, first_name: form.elements.firstName.value.trim() || undefined }, send); subscribe(email); return; }
+    if (kAsked) return; kAsked = true;   // the answer may come later, and only one check runs at a time
+    klaviyo.isIdentified(function (yes) { kAsked = false; if (yes && !finished && !store('eeCodK')) send(); });
+  }
+  function remindSoon(ms) { clearTimeout(kTimer); if (K.list) kTimer = setTimeout(remind, ms); }
+  form.elements.email.addEventListener('change', function () { remindSoon(20000); });
+  if (optin) optin.addEventListener('change', function () { remindSoon(20000); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && dlg.open) remind(); });
+
   var UTM = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
   (function keepUtm() {
     var q = new URLSearchParams(location.search), o = {}; UTM.forEach(function (k) { if (q.get(k)) o[k] = q.get(k).slice(0, 200); });
@@ -208,16 +241,22 @@
     document.documentElement.style.overflow = 'hidden';
     $('.cod__body').scrollTop = 0;
     if (!code && !codeOff) applyCode(savedCode(), false);
-    trackStart();
+    trackStart(); remindSoon(60000);
   }
   dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-cod-close]')) { if (!busy) dlg.close(); } });
   dlg.addEventListener('cancel', function (e) { if (busy) e.preventDefault(); });
   dlg.addEventListener('close', function () {
-    document.documentElement.style.overflow = '';
+    document.documentElement.style.overflow = ''; remind();
     if (finished && fromCart) { location.reload(); return; }
     if (trigger && trigger.isConnected) trigger.focus();
   });
   function pick(id, q) { var p = products[id]; return p && p.a && q >= 1 && q <= MAX ? { v: String(id), p: p.p, t: p.t, c: p.c, w: p.w, i: p.i, u: p.u, s: p.s, m: p.m, o: p.o, x: p.x, q: q } : null; }
+  /* The reminder email's button: ?cod=<variant>:<quantity>,… opens the form with the same things again. */
+  (function reopen() {
+    var q = new URLSearchParams(location.search).get('cod'); if (!q || !/^\d+:[1-5](,\d+:[1-5]){0,4}$/.test(q)) return;
+    var list = q.split(',').map(function (x) { x = x.split(':'); return pick(x[0], Number(x[1])); });
+    if (list.indexOf(null) < 0) open(list, false, null);
+  })();
   document.addEventListener('submit', function (e) {
     var b = e.submitter; if (!b || e.defaultPrevented) return;
     if (b.hasAttribute('data-buy-now')) {
@@ -280,7 +319,8 @@
     showAlert('Your order did not go through. Please try once more.', true);
   }
   function success(order, who) {
-    finished = true; store('eeCod', null); newTicketAfter();
+    finished = true; store('eeCod', null); newTicketAfter(); clearTimeout(kTimer);
+    var agreed = kEmail(); if (agreed && kOn()) subscribe(agreed);
     trackPurchase(order, who);
     $('[data-cod-done-text]').textContent = 'Thank you, ' + who.firstName + '! We will send the details to ' + who.email + ' and contact you on ' + who.phone + ' for delivery.';
     $('[data-cod-number]').textContent = order.number; $('[data-cod-paid]').textContent = money(order.totalMinor) + ' cash';

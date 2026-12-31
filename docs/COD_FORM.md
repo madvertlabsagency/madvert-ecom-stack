@@ -48,7 +48,18 @@ Shopify's pixel reports only Shopify's checkout, so the form sends `InitiateChec
 per order with event id `cod_<order id>`, value in PKR as charged. It respects the store's customer-privacy setting.
 Check in Events Manager that no second Purchase arrives for a form order before going live.
 
+## Klaviyo reminder for unfinished forms
+Off until the theme setting "Klaviyo list ID" is filled. Then the form sends **Started COD Order** at most once per visit, when
+the customer closes the form, leaves the page, or stays a minute without ordering. It is sent only if Klaviyo already knows
+the visitor, or if the customer ticked the reminder box (unticked by default) and typed a valid email. Without the tick,
+nothing typed in the form goes to Klaviyo. A tick is stored as email consent with source "COD order form".
+Uses Klaviyo's public site ID only. Event properties: `$value`, `Items`, `checkout_url`, `line_items` (also under `$extra`,
+as in Shopify's event). `checkout_url` reopens the form with the same things (`?cod=<variant>:<quantity>,…`), on any device.
+In Klaviyo: a flow on this event with the same filters as the cart flow; the welcome, browse and site flows must also leave
+out people with this event, as they do for "Checkout Started". The first event creates the metric.
+
 ## Known limits
-- People who leave the form do not create a Shopify checkout, so abandoned-checkout reminders do not reach them.
+- People who leave the form do not create a Shopify checkout, so flows on Shopify's "Checkout Started" do not reach them; use
+  "Started COD Order" (above).
 - "Pay online" (theme setting, off) sends the customer to Shopify's checkout. Turn it on when online payment is live.
 - Shopify reads used here are not transactional: two orders with one code at the same second could both pass.

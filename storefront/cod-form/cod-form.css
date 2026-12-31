@@ -48,6 +48,8 @@
 .cod__f :is(input, textarea):focus { outline: 2px solid #c67c00; outline-offset: 0; border-color: #c67c00; }
 .cod__f [aria-invalid='true'] { border-color: #a3321f; }
 .cod__err { margin: 0.5rem 0 0; font-size: 1.35rem; color: #a3321f; }
+.cod__f .cod__opt { display: flex; gap: 1rem; align-items: center; min-height: 4.4rem; margin: 0.4rem 0 0; font-size: 1.35rem; font-weight: 400; line-height: 1.4; cursor: pointer; }
+.cod__f .cod__opt input { flex: none; width: 2rem; height: 2rem; min-height: 0; margin: 0; padding: 0; accent-color: #a86200; }
 .cod__hint { margin: 0.5rem 0 0; padding: 0; min-height: 3.2rem; border: 0; background: none; font-size: 1.4rem; color: #7a4315; text-decoration: underline; cursor: pointer; }
 .cod__hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .cod__code { margin-top: 1.6rem; font-size: 1.4rem; }
