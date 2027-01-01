@@ -13,7 +13,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const from = addDaysIso(st.today, -29);
   const { ads, brands, own } = await read(st, async (tx) => ({ ads: await competitorAds(tx, st.brand.id, st.lens.winner_days), brands: await competitors(tx, st.brand.id), own: await ownAds(tx, st.brand.id, from, st.today) }));
   const mv = movement(ads), winners = filterAds(ads, { tier: 'winner', sort: 'signal' });
-  const through = brands.map((b) => b.data_through).filter(Boolean).sort().at(-1);
+  const through = mv.running.map((a) => a.through).sort().at(-1);
   // The best of each brand in turn, each message once, from the last 12 months, so one busy brand does not fill the row.
   const seen = new Set<string>(), recent = winners.filter((a) => a.launched_on >= addDaysIso(st.today, -365) && !seen.has(a.competitor_id + a.concept) && seen.add(a.competitor_id + a.concept)), per = brands.map((b) => recent.filter((a) => a.competitor_id === b.id));
   const shown = Array.from({ length: 4 }, (_, i) => per.map((p) => p[i])).flat().filter((a) => a !== undefined).slice(0, 4);
