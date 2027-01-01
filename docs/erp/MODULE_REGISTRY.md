@@ -15,7 +15,7 @@ to an app (`src/app/(company)`).
 | supply | Supply chain (Madvert Supply) | `/supply` | `/inventory` | `supply` | `src/modules/supply` | Live (PR 3), see docs/supply/FEATURE_CHECKLIST.md |
 | orders | Orders | — | — | — | — | Planned |
 | marketing | Growth / Marketing (Madvert Growth) | `/marketing` | `/growth` | `growth` | `src/modules/growth` | Live (PR 4), see docs/marketing/FEATURE_CHECKLIST.md |
-| lens | Creative analytics (Madvert Lens) | `/lens` | — | `lens` | `src/modules/lens` | Live, see docs/lens/LENS.md |
+| lens | Madvert Analytics (creative analytics, competitors, creators, briefs) | `/lens` | — | `lens` | `src/modules/lens` | Live, see docs/lens/LENS.md |
 | research | Research (Madvert Research) | `/research` | — | `research` | `src/modules/research` | Live (PR 6), see docs/research/FEATURE_CHECKLIST.md |
 | customers | Customers (Madvert Engage) | `/customers` | — | `engage` | `src/modules/engage` | Live Phase 1 (PR 5), see docs/engage/FEATURE_CHECKLIST.md |
 | intelligence | Intelligence | — | — | — | — | Planned |

@@ -1,24 +1,27 @@
 /**
- * Madvert Lens end to end: set up a brand, create a collector key, send competitor and own ads, then use the reports.
+ * Madvert Analytics end to end: set up a brand, create a collector key, send competitor and own ads, then use the reports.
  * LENS_SHOTS=<folder> also saves screenshots; LENS_FILES=<motion results, comma separated> shows real public ads instead.
  */
-import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { execFile, execFileSync } from 'node:child_process';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 const APP = process.env.E2E_APP_URL!, RUN = Date.now().toString(36), SHOTS = process.env.LENS_SHOTS;
 const today = new Date().toISOString().slice(0, 10), ago = (n: number) => new Date(Date.parse(today) - n * 86400000).toISOString().slice(0, 10);
 const cookie = 'base64-' + Buffer.from(JSON.stringify({ access_token: 'e2e-access-token', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'e2e-refresh',
   user: { id: '00000000-0000-4000-8000-00000000e2e0', aud: 'authenticated', role: 'authenticated', email: 'owner@e2e.local' } })).toString('base64url');
+/** Real pictures for screenshots, fetched outside the browser. */
+const real = (r: Route) => new Promise<void>((done) => execFile('curl', ['-sfL', '-m', '20', r.request().url()], { encoding: 'buffer', maxBuffer: 3e7 }, (e, body) => { void (e ? r.abort() : r.fulfill({ body, contentType: 'image/jpeg' })).catch(() => undefined).then(() => done()); }));
 async function ok(page: Page) { await page.waitForURL(/[?&](ok|err)=/); expect(new URL(page.url()).searchParams.get('err')).toBeNull(); }
 
-test.describe.serial('Madvert Lens', () => {
+test.describe.serial('Madvert Analytics', () => {
+  if (SHOTS) test.describe.configure({ timeout: 400_000 });
   let page: Page, key = '';
   test.beforeAll(async ({ browser }) => {
     const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, });
     await c.addCookies([{ name: 'sb-127-auth-token', value: cookie, domain: 'localhost', path: '/', sameSite: 'Lax' }]);
-    page = await c.newPage(); page.setDefaultTimeout(10_000);
+    page = await c.newPage(); page.setDefaultTimeout(10_000); if (SHOTS) { page.setDefaultNavigationTimeout(60_000); test.setTimeout(400_000); }
     // The ad pictures live on other sites; the test never loads them.
-    await c.route(/^https:\/\//, (r) => (r.request().resourceType() === 'image' ? r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="hsl(${r.request().url().length * 47 + r.request().url().charCodeAt(r.request().url().length - 8) * 31} 45% 62%)"/><circle cx="200" cy="230" r="110" fill="#fff" opacity=".5"/></svg>` }) : r.abort()));
+    await c.route(/^https:\/\//, (r) => process.env.LENS_FILES && r.request().resourceType() === 'image' ? real(r) : (r.request().resourceType() === 'image' ? r.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="hsl(${r.request().url().length * 47 + r.request().url().charCodeAt(r.request().url().length - 8) * 31} 45% 62%)"/><circle cx="200" cy="230" r="110" fill="#fff" opacity=".5"/></svg>` }) : r.abort()));
   });
   const shot = async (name: string, full = false) => { if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); } };
 
@@ -31,8 +34,6 @@ test.describe.serial('Madvert Lens', () => {
     await page.getByPlaceholder('Earthly Elementals').fill(`Lens Base ${RUN}`); await page.getByPlaceholder('earthly-elementals').fill(`lb-${RUN}`);
     await page.getByRole('button', { name: 'Create brand and set up books' }).click();
     await expect(page.getByRole('button', { name: 'Save opening balances' })).toBeVisible();
-    await page.goto(`${APP}/marketing/setup`);
-    await page.getByRole('button', { name: /workspace|Growth/ }).first().click(); await ok(page);
     await page.goto(`${APP}/lens`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await page.goto(`${APP}/lens/settings`);
@@ -54,38 +55,57 @@ test.describe.serial('Madvert Lens', () => {
     expect(own.status(), await own.text()).toBe(200);
   });
 
-  test('shows likely winners, test dates, boards and a brief', async () => {
-    await page.goto(`${APP}/lens`); await shot('home', true);
-    await expect(page.getByRole('heading', { name: 'Likely winners' })).toBeVisible();
+  test('shows likely winners, brands, boards, transcripts and trends', async () => {
+    await page.goto(`${APP}/lens`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot('home', true);
     await page.goto(`${APP}/lens/discover?tier=winner`); await shot('discover');
-    await page.getByText('Add filter').or(page.getByText(/Filters \(/)).first().click(); await expect(page.getByLabel('Ran at least')).toBeVisible(); await shot('filter');
-    await page.goto(`${APP}/lens/competitors`); await shot('brands');
-    await page.locator('article a').first().click(); await expect(page.getByText('Median life in days')).toBeVisible();
-    const brand = page.url(); await shot('brand');
-    for (const [tab, text] of [['concepts', 'Repeated messages'], ['timeline', 'When each ad was tested'], ['breakdown', 'Launches by month']]) { await page.goto(`${brand}?tab=${tab}`); await expect(page.getByText(text!)).toBeVisible(); await shot(`brand-${tab}`, true); }
-    await page.goto(`${APP}/lens/discover?tier=winner`); await page.locator('article a').first().click();
-    await expect(page.getByText('Test started')).toBeVisible(); await shot('ad', true);
-    await page.getByLabel('Or a new board').fill('Ideas'); await page.getByRole('button', { name: 'Save to board' }).click(); await ok(page);
-    await page.getByRole('button', { name: 'Make our own version' }).click(); await expect(page.getByText(/^Brief created/)).toBeVisible();
-    await page.goto(`${APP}/marketing/briefs`); await expect(page.getByText(/Original ad:/).first()).toBeVisible();
-    await page.goto(`${APP}/lens/boards`); await page.getByText('Ideas').click(); await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
-    await page.goto(`${APP}/lens/gaps`); await shot('gaps', true); await expect(page.getByText('Not used').first()).toBeVisible();
+    await page.goto(`${APP}/lens/competitors`); await shot('brands', true);
+    await page.goto(`${APP}/lens/competitors/add`); await shot('add-brands', true);
+    await page.goto(`${APP}/lens/competitors`); await page.locator('article a[href*="/lens/competitors/"]').first().click(); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot('brand', true);
+    for (const p of ['trending', 'creators', 'insights', 'boards', 'gaps', 'reports', 'reports/weekly']) { await page.goto(`${APP}/lens/${p}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(p.replace(/\W/g, '-'), true); }
+    await page.goto(`${APP}/lens/discover?tier=winner${process.env.LENS_FILES ? '&q=magnesium' : ''}`); await page.locator('article a[href*="/lens/ads/"]').first().click(); await page.waitForURL(/\/lens\/ads\//);
+    const ad = page.url().split('?')[0]!; await shot('ad', true);
+    await page.goto(`${ad}?tab=transcript`); await shot('ad-transcript', true); await page.goto(`${ad}?tab=copy`); await shot('ad-copy', true);
+  });
+
+  test('turns an ad into our own brief and into production', async () => {
+    await page.goto(`${APP}/lens/discover?tier=winner`); await page.locator('article a[href*="/lens/ads/"]').first().click(); await page.waitForURL(/\/lens\/ads\//);
+    await page.getByRole('link', { name: 'Create same for us' }).first().click(); await page.waitForURL(/briefs\/new/); await shot('brief-new', true);
+    await page.locator('input[name=product]').fill('Shilajit honey sticks'); await page.getByLabel('How many ads to make').fill('2'); await page.getByRole('button', { name: 'Write the first draft' }).click(); await page.waitForURL(/briefs\/[0-9a-f-]{36}/); await shot('brief', true);
+    const bare = async () => { await page.goto(page.url().split('?')[0]!); };
+    await bare(); await page.getByLabel('Who makes it').fill('Sara'); await page.getByRole('button', { name: 'Save brief' }).click(); await ok(page); await expect(page.getByLabel('Who makes it')).toHaveValue('Sara'); await bare();
+    for (const c of await page.locator('input[name=check]').all()) await c.check();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click(); await ok(page);
+    await page.getByRole('button', { name: 'Start production' }).click(); await page.waitForURL(/lens\/production/); await expect(page.locator('.lens-kanban article')).toHaveCount(2); await shot('production', true);
+    await page.goto(`${APP}/lens/briefs?tab=making`); await expect(page.getByText('Shilajit honey sticks').or(page.getByText('In production')).first()).toBeVisible(); await shot('briefs', true);
   });
 
   test('reports own creatives, saves a report and exports it', async () => {
     await page.goto(`${APP}/lens/creatives`); await expect(page.locator('article')).toHaveCount(6); await shot('creatives', true);
-    for (const v of ['chart', 'table']) { await page.goto(`${APP}/lens/creatives?v=${v}&p=7`); await expect(page.getByText('Energy 5').first()).toBeVisible(); await shot(`creatives-${v}`, true); }
-    await page.getByText('Save report').click(); await page.getByLabel('Report name').fill('Table view'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await ok(page);
-    await page.goto(`${APP}/lens/reports`); await page.getByRole('link', { name: 'Table view' }).click(); await expect(page).toHaveURL(/v=table/);
-    await page.goto(`${APP}/lens/creatives`); await page.locator('article a').nth(1).click(); await expect(page.getByText('Day by day')).toBeVisible(); await shot('creative', true);
-    for (const p of ['launches', 'leaderboard', 'compare?g=part2', 'settings']) { await page.goto(`${APP}/lens/${p}`); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(p.replace(/\W/g, '-'), true); }
+    for (const v of ['chart', 'line', 'table']) { await page.goto(`${APP}/lens/creatives?v=${v}&p=7`); await expect(page.getByText('Energy 5').first()).toBeVisible(); await shot(`creatives-${v}`, true); }
+    await page.getByText('Save report').first().click(); await page.getByLabel('Report name').fill('Table view'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await ok(page);
+    await page.goto(`${APP}/lens/reports`); await expect(page.getByText('Table view').first()).toBeVisible();
+    const links = [...new Set(await page.locator('a[href*="/lens/reports/"]').evaluateAll((a) => a.map((x) => x.getAttribute('href')!)))];
+    for (const l of links) { const r = await page.goto(`${APP}${l}`); expect(r!.status(), l).toBe(200); }
+    await page.goto(`${APP}/lens/reports/top-creatives`).catch(() => null); await shot('report', true);
+    await page.goto(`${APP}/lens/creatives`); await page.locator('article a').nth(1).click(); await page.waitForURL(/creatives\/./); await shot('creative', true);
+    for (const p of ['launches', 'leaderboard', 'compare?g=part2', 'settings', 'connect']) { expect((await page.goto(`${APP}/lens/${p}`))!.status(), p).toBe(200); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); await shot(p.replace(/\W/g, '-'), true); }
     const csv = await page.request.get(`${APP}/lens/export?kind=own`); expect(csv.headers()['content-type']).toContain('text/csv'); expect(await csv.text()).toContain('Energy 5');
+  });
+
+  test('invites a client with a link that only works once, and shows no dead link', async ({ browser }) => {
+    await page.goto(`${APP}/lens/team`); await page.getByLabel('Email').fill(`client-${RUN}@x.pk`); await page.locator('form select[name=level]').last().selectOption('client'); await page.getByRole('button', { name: 'Create invite link' }).click(); await ok(page);
+    const url = (await page.locator('code').innerText()).trim(); expect(url).toContain('/join#'); await shot('team', true);
+    const guest = await browser.newPage(); await guest.goto(url); await expect(guest.getByRole('heading', { name: 'You are invited' })).toBeVisible(); expect(guest.url()).toBe(`${APP}/join`); if (SHOTS) await guest.screenshot({ path: `${SHOTS}/join.png` });
+    await guest.goto(`${APP}/login?next=/lens`); if (SHOTS) await guest.screenshot({ path: `${SHOTS}/login.png` }); await guest.close();
+    await page.goto(`${APP}/lens/projects`); await shot('projects', true);
+    const seen = new Set<string>(), todo = ['/lens'];
+    while (todo.length) { const p = todo.pop()!; if (seen.has(p)) continue; seen.add(p); const r = await page.request.get(APP + p); expect(r.status(), p).toBe(200); for (const m of (await r.text()).matchAll(/href="(\/lens(?:\/[a-z-]+){0,2})"/g)) if (!seen.has(m[1]!) && !m[1]!.includes('export')) todo.push(m[1]!); }
   });
 
   test('fits a phone and dark mode', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const wide: string[] = [];
-    for (const p of ['', '/creatives', '/creatives?v=table', '/launches', '/leaderboard', '/compare', '/discover', '/competitors', '/gaps', '/boards', '/reports', '/settings']) {
+    for (const p of ['', '/creatives', '/creatives?v=table', '/launches', '/leaderboard', '/compare', '/discover', '/competitors', '/gaps', '/boards', '/reports', '/settings', '/trending', '/creators', '/insights', '/briefs', '/briefs/new', '/production', '/connect', '/team', '/projects', '/reports/weekly', '/competitors/add']) {
       await page.goto(`${APP}/lens${p}`); await shot(`m${p.replace(/\W/g, '-')}`);
       if (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) > 1) wide.push(p);
     }

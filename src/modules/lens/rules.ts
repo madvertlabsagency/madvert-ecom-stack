@@ -62,6 +62,32 @@ export function conceptKey(text: string | null | undefined, headline: string | n
 }
 
 const DAY = 86_400_000;
+
+/** How much the viewer already knows, suggested from the words of the ad. A person can disagree. */
+export const AWARENESS = { unaware: 'Unaware', problem_aware: 'Problem aware', solution_aware: 'Solution aware', product_aware: 'Product aware', most_aware: 'Ready to buy' } as const;
+export type Awareness = keyof typeof AWARENESS;
+export function awarenessOf(a: { text?: string | null; headline?: string | null; hook: string; angle: string; offer: string }): Awareness {
+  const all = `${a.headline ?? ''} ${a.text ?? ''}`;
+  if (a.hook === 'offer' || a.hook === 'urgency') return 'most_aware';
+  if (a.hook === 'problem' || /\b(tired|stress\w*|struggl\w*|problem|pain|drained|fatigue|weak\w*|bloat\w*|hair ?fall|acne|dull|dard|thakan|pareshan\w*|kamzori|masla)\b/i.test(all)) return 'problem_aware';
+  if (a.hook === 'social_proof' || ['purity_and_proof', 'origin'].includes(a.angle) || /\b(vs\.?|versus|compare\w*|review\w*|original|authentic|asli)\b/i.test(all)) return 'product_aware';
+  if (/\b(did you know|secret|myth|truth|science behind|kya aap jante|most people)\b/i.test(all)) return 'unaware';
+  return 'solution_aware';
+}
+
+export const LENGTHS = [['0-10', 'Up to 10 seconds', 0, 10], ['10-20', '10 to 20 seconds', 10, 20], ['20-30', '20 to 30 seconds', 20, 30], ['30-60', '30 to 60 seconds', 30, 60], ['60-120', '1 to 2 minutes', 60, 120], ['120-300', '2 to 5 minutes', 120, 300], ['300-', 'Over 5 minutes', 300, Infinity]] as const;
+export const lengthKey = (s: number | null | undefined) => (s === null || s === undefined ? null : LENGTHS.find(([, , a, b]) => s >= a && s < b)?.[0] ?? null);
+export const lengthLabel = (k: string) => LENGTHS.find(([x]) => x === k)?.[1] ?? 'Length not known';
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** The look of an ad from facts we hold: format, length, and whether a creator ran it with the brand. */
+export const STYLES = { creator_video: 'Creator video', short_video: 'Short video, under 20 s', mid_video: 'Video, 20 to 60 s', long_video: 'Long video, over 1 min', video: 'Video', image: 'Single image', carousel: 'Carousel', other: 'Other' } as const;
+export function styleOf(a: { format: string; duration_s: number | null; creator: string | null }): keyof typeof STYLES {
+  if (a.format !== 'video') return a.format === 'image' || a.format === 'carousel' ? a.format : 'other';
+  if (a.creator) return 'creator_video';
+  return a.duration_s === null ? 'video' : a.duration_s < 20 ? 'short_video' : a.duration_s <= 60 ? 'mid_video' : 'long_video';
+}
+
 export const daysRun = (a: { launched_on: string; paused_on: string | null; last_seen_on: string }) =>
   Math.max(1, Math.round((Date.parse(a.paused_on ?? a.last_seen_on) - Date.parse(a.launched_on)) / DAY) + 1);
 
@@ -98,8 +124,8 @@ export function cohorts(ads: { launched_on: string; status: string; days: number
 }
 
 // --- Our own ads ------------------------------------------------------------------------------------------------
-export interface Totals { spend: number; impressions: number; clicks: number; lpv: number; atc: number; ic: number; purchases: number; value: number; plays: number; v3: number | null; thru: number | null; p50: number; p100: number }
-export const emptyTotals = (): Totals => ({ spend: 0, impressions: 0, clicks: 0, lpv: 0, atc: 0, ic: 0, purchases: 0, value: 0, plays: 0, v3: null, thru: null, p50: 0, p100: 0 });
+export interface Totals { spend: number; impressions: number; clicks: number; lpv: number; atc: number; ic: number; purchases: number; value: number; plays: number; v3: number | null; thru: number | null; p25: number; p50: number; p75: number; p100: number; all: number }
+export const emptyTotals = (): Totals => ({ spend: 0, impressions: 0, clicks: 0, lpv: 0, atc: 0, ic: 0, purchases: 0, value: 0, plays: 0, v3: null, thru: null, p25: 0, p50: 0, p75: 0, p100: 0, all: 0 });
 export function addTotals(a: Totals, b: Totals): Totals {
   const o = { ...a };
   for (const k of Object.keys(a) as (keyof Totals)[]) o[k] = (a[k] === null && b[k] === null ? null : (a[k] ?? 0) + (b[k] ?? 0)) as never;
@@ -108,7 +134,7 @@ export function addTotals(a: Totals, b: Totals): Totals {
 const div = (a: number | null, b: number | null) => (a === null || !b ? null : a / b);
 export function ratios(t: Totals) {
   return { ctr: div(t.clicks, t.impressions), cpc: div(t.spend, t.clicks), cpm: t.impressions ? (t.spend * 1000) / t.impressions : null,
-    hook: div(t.v3, t.impressions), hold: div(t.thru, t.v3), cvr: div(t.purchases, t.clicks), cpa: div(t.spend, t.purchases), roas: t.spend ? t.value / t.spend : null };
+    hook: div(t.v3, t.impressions), hold: div(t.thru, t.v3), cvr: div(t.purchases, t.clicks), lpv: div(t.lpv, t.clicks), more: t.all ? div(Math.max(t.all - t.clicks, 0), t.impressions) : null, aov: div(t.value, t.purchases), done: div(t.p100, t.plays), cpa: div(t.spend, t.purchases), roas: t.spend ? t.value / t.spend : null };
 }
 export type Ratios = ReturnType<typeof ratios>;
 

@@ -114,12 +114,15 @@ Read docs/research/RESEARCH_ARCHITECTURE.md, PRODUCT_SCORING_RULES.md and EVIDEN
 48. Fictional demo rows only in `is_demo` brands (trigger `research.fictional_guard`).
 49. Research tests: `tests/unit/research-engine.test.ts`, `tests/db/research.test.ts`, `tests/e2e/research.spec.ts`.
 
-## Madvert Lens (`/lens`, `lens` schema, `src/modules/lens`)
+## Madvert Analytics (`/lens`, `lens` schema, `src/modules/lens`)
 
 Read docs/lens/LENS.md first.
 
 50. **Competitor spend, sales and ROAS are not public.** Never store, estimate or show them. "Likely winner" means only that the ad ran long enough.
 51. **Days count to the day the source last saw the ad** (`seenOn`, `data_through`), never to today.
-52. Keep at most 160 characters of a competitor's text and link to the Meta Ad Library for the rest. Briefs carry the pattern, never their words, pictures or claims.
+52. A competitor's full text and transcript are private reference, shown with their name. Briefs carry the pattern, never their words, pictures or claims (`briefChecks` measures it).
 53. **Growth owns ad results.** Lens reads them; collector rows go through `importAdRows`, which never replaces rows from the Meta API.
 54. Lens is our own product: do not copy another tool's name, artwork, wording or screens.
+55. **Access**: pages use `requireLens()`, writes `lensAction(userId, brandId, cap, fn)`. `lens.members` are people of single projects with no core role; never give them one to fix a permission.
+56. **Creators**: each figure keeps its source page and date. Never show or estimate earnings, fees or partnership spend; a rate is only what our team was quoted.
+57. Leave out anything that has no working source. No "coming soon", no dead button.

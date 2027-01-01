@@ -40,7 +40,7 @@ export function ConfirmButton({ message, children, className }: { message: strin
 }
 
 type Item = { label: string; href: string; group: string };
-export function CommandPalette({ items }: { items: Item[] }) {
+export function CommandPalette({ items, shipments = true }: { items: Item[]; shipments?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState('');
   const [i, setI] = React.useState(0);
@@ -55,7 +55,7 @@ export function CommandPalette({ items }: { items: Item[] }) {
   }, []);
   const list = [
     ...items.filter((x) => x.label.toLowerCase().includes(q.toLowerCase())),
-    ...(q.trim().length >= 3 ? [{ label: `Search shipments for "${q.trim()}"`, href: `/shipments?q=${encodeURIComponent(q.trim())}`, group: 'Search' }] : []),
+    ...(shipments && q.trim().length >= 3 ? [{ label: `Search shipments for "${q.trim()}"`, href: `/shipments?q=${encodeURIComponent(q.trim())}`, group: 'Search' }] : []),
   ];
   const go = (it?: Item) => { if (it) { setOpen(false); router.push(it.href); } };
   return (
@@ -64,7 +64,7 @@ export function CommandPalette({ items }: { items: Item[] }) {
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-navy/50 p-4 pt-[12vh]" onClick={() => setOpen(false)}>
           <div role="dialog" aria-label="Command palette" className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <input autoFocus value={q} placeholder="Type a page name or a tracking/order number"
+            <input autoFocus value={q} placeholder={shipments ? 'Type a page name or a tracking/order number' : 'Type a page name'}
               onChange={(e) => { setQ(e.target.value); setI(0); }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setI((n) => Math.min(n + 1, list.length - 1)); }

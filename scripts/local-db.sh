@@ -16,7 +16,7 @@ if ! $RUN "$PGBIN/pg_ctl" -D "$DATA" status >/dev/null 2>&1; then
   sleep 1
 fi
 PSQL="psql -h 127.0.0.1 -p $PORT -U postgres -v ON_ERROR_STOP=1 -q"
-$PSQL -d postgres -c "drop database if exists madvert" -c "create database madvert"
+$PSQL -d postgres -c "drop database if exists madvert" -c "create database madvert encoding 'UTF8' lc_collate 'C.UTF-8' lc_ctype 'C.UTF-8' template template0"
 $PSQL -d madvert -f "$ROOT/scripts/supabase-compat.sql"
 for f in "$ROOT"/supabase/migrations/*.sql; do $PSQL -d madvert -f "$f"; done
 # Demo data is loaded from the admin (Settings › Load demo data): rows are flagged is_demo and kept out of analytics.

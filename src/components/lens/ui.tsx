@@ -1,17 +1,20 @@
 import * as React from 'react';
-import { ArrowUpRight, BarChart3, Bookmark, Calendar, Download, Filter, Layers, LayoutGrid, SlidersHorizontal, Table2, ArrowDownWideNarrow } from 'lucide-react';
+import { ArrowUpRight, BarChart3, Bookmark, LineChart, Calendar, Download, Filter, Layers, LayoutGrid, SlidersHorizontal, Table2, ArrowDownWideNarrow } from 'lucide-react';
 import { formatMinor } from '@/modules/profit/money';
 import { PERIODS } from '@/modules/growth/page-data';
-import { nice, TIER_LABEL, type Tier } from '@/modules/lens/rules';
+import { clock, nice, TIER_LABEL, type Tier } from '@/modules/lens/rules';
 import type { CompAd, OwnGroup } from '@/modules/lens/queries';
 import { link, metric, METRICS, type MetricKey, type Sp } from '@/modules/lens/metrics';
 import { cn } from '@/lib/utils';
 import { Button, Input } from '@/components/ui';
-import { Media, Menu, ShareButton } from './client';
+import { Media, Menu, PrintButton, ShareButton } from './client';
+import { AnalyticsLogo } from './logo';
 import { saveViewAction } from '@/app/lens/actions';
 
 export const short = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' });
 
+/** Only on paper and in the PDF: our mark, the project and the dates, so a client report carries the brand. */
+export const PrintHead = ({ project, period }: { project: string; period?: string }) => <div className="mb-6 hidden items-center justify-between border-b border-line pb-4 print:flex"><AnalyticsLogo /><p className="text-right text-xs"><b className="block text-sm">{project}</b>{period}</p></div>;
 export function Title({ eyebrow, title, children, actions }: { eyebrow?: string; title: string; children?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
@@ -26,7 +29,7 @@ export function ReportActions({ path, sp, exportKind }: { path: string; sp: Sp; 
       <Menu label="Save report" icon={<Bookmark className="size-3.5" />} align="right">
         <form action={saveViewAction} className="grid gap-2"><input type="hidden" name="path" value={link(path, sp)} /><label className="text-xs font-semibold text-muted" htmlFor="view-name">Report name</label><Input id="view-name" name="name" required maxLength={120} placeholder="Weekly video winners" /><Button size="sm">Save</Button></form>
       </Menu>
-      <ShareButton />
+      <ShareButton /><PrintButton />
       {exportKind && <a className="lens-pill" href={link('/lens/export', { ...sp, kind: exportKind })}><Download className="size-3.5" />Export CSV</a>}
     </>
   );
@@ -67,7 +70,7 @@ export function MetricMenu({ sp, picked }: { sp: Sp; picked: MetricKey[] }) {
   </Menu>;
 }
 export function ViewSwitch({ path, sp, current }: { path: string; sp: Sp; current: string }) {
-  const V = [['cards', 'Cards', LayoutGrid], ['chart', 'Chart', BarChart3], ['table', 'Table', Table2]] as const;
+  const V = [['cards', 'Cards', LayoutGrid], ['chart', 'Chart', BarChart3], ['line', 'Line', LineChart], ['table', 'Table', Table2]] as const;
   return <div role="group" aria-label="View" className="lens-seg sm:ml-auto">{V.map(([k, l, I]) => <a key={k} href={link(path, sp, { v: k })} aria-current={k === current ? 'true' : undefined}><I className="size-3.5" />{l}</a>)}</div>;
 }
 export const Tabs = ({ items, current }: { items: { key: string; label: string; href: string }[]; current: string }) => <div role="group" aria-label="Sections" className="lens-seg mb-5 w-fit max-w-full overflow-x-auto">{items.map((i) => <a key={i.key} href={i.href} aria-current={i.key === current ? 'true' : undefined}>{i.label}</a>)}</div>;
@@ -99,10 +102,10 @@ export function AdCard({ ad, showBrand = true, children }: { ad: CompAd; showBra
         <div className="relative"><Media {...mediaOf(ad)} alt={ad.headline ?? `${ad.competitor} ad`} className="aspect-[4/5]" />
           <div className="absolute inset-x-2.5 top-2.5 flex items-start justify-between gap-2"><TierBadge tier={ad.tier} /><span className="lens-score" title="Signal score from 0 to 100: how long it ran, whether it is still running, its impression rank and relaunches">{ad.score}</span></div>
           <div className="lens-veil"><span className="text-xl font-extrabold leading-none">{ad.days}</span><span className="text-[11px] font-semibold">day{ad.days === 1 ? '' : 's'} {ad.status === 'active' ? 'and running' : 'then stopped'}</span></div></div>
-        <div className="p-3.5">{showBrand && <p className="lens-eyebrow truncate">{ad.competitor}</p>}<h3 className="line-clamp-2 text-sm font-bold leading-snug">{ad.headline ?? ad.excerpt ?? 'No text'}</h3>
+        <div className="lens-foot">{showBrand && <p className="lens-eyebrow truncate">{ad.competitor}{ad.creator ? ` with ${ad.creator}` : ''}</p>}<h3 className="line-clamp-2 text-sm font-bold leading-snug">{ad.headline ?? ad.excerpt ?? 'No text'}</h3>
           <p className="mt-1 text-[11px] text-muted">{short(ad.launched_on)} to {short(ad.paused_on ?? ad.last_seen_on)}{ad.status === 'active' ? ', last seen' : ''}</p>
-          <p className="mt-2.5 flex flex-wrap gap-1"><span className="lens-tag">{nice(ad.angle)}</span><span className="lens-tag">{nice(ad.hook)}</span>{ad.conceptAds > 1 && <span className="lens-tag">{ad.conceptAds} versions</span>}</p></div>
-      </a>{children && <div className="border-t border-line p-3.5">{children}</div>}
+          <p className="mt-2.5 flex flex-wrap gap-1">{ad.duration_s !== null && <span className="lens-tag">{clock(ad.duration_s)}</span>}<span className="lens-tag">{nice(ad.angle)}</span><span className="lens-tag">{nice(ad.hook)}</span>{ad.conceptAds > 1 && <span className="lens-tag">{ad.conceptAds} versions</span>}</p></div>
+      </a>{children && <div className="lens-foot border-t border-line">{children}</div>}
     </article>
   );
 }
@@ -123,7 +126,7 @@ export function ScoreRow({ s }: { s: OwnGroup['scores'] }) {
 export const ownMedia = (g: OwnGroup) => ({ img: g.ads.find((a) => a.thumb_url)?.thumb_url ?? null, alt: g.label });
 export function OwnCard({ g, metrics, all, cur, hide, href, badge }: { g: OwnGroup; metrics: MetricKey[]; all: OwnGroup[]; cur: string; hide: boolean; href: string; badge?: React.ReactNode }) {
   return <article className="lens-card lift"><a href={href} className="block"><div className="relative"><Media {...ownMedia(g)} className="aspect-square" />{badge && <div className="absolute left-2.5 top-2.5">{badge}</div>}</div>
-    <div className="p-3.5"><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-snug">{g.label}</h3><p className="mt-0.5 truncate text-[11px] text-muted">{g.ads.length} ad{g.ads.length === 1 ? '' : 's'} · {g.lead.campaign}</p>
+    <div className="lens-foot"><h3 className="line-clamp-2 min-h-10 text-sm font-bold leading-snug">{g.label}</h3><p className="mt-0.5 truncate text-[11px] text-muted">{g.ads.length} ad{g.ads.length === 1 ? '' : 's'} · {g.lead.campaign}</p>
       <dl className="my-3 grid gap-1">{metrics.map((k) => { const v = metric(k).get(g.totals, g.r), h = heat(k, v, all.map((x) => metric(k).get(x.totals, x.r))); return <div key={k} className={cn('lens-metric', h && `is-${h}`)}><dt>{METRICS[k].label}</dt><dd><Val k={k} v={v} cur={cur} hide={hide} /></dd></div>; })}</dl>
       <ScoreRow s={g.scores} /></div></a></article>;
 }

@@ -8,7 +8,7 @@ import { Nothing, Title } from '@/components/lens/ui';
 export const metadata = { title: 'Message gaps' };
 export default async function Gaps() {
   const st = await requireLens();
-  const map = await read(st, async (tx) => angleMap(await competitorAds(tx, st.brand.id, st.lens.winner_days), await ownAds(tx, st.brand.id, addDaysIso(st.today, -89), st.today), st.today));
+  const map = await read(st, async (tx) => angleMap(await competitorAds(tx, st.brand.id, st.lens.winner_days, undefined, { scope: 'competitor' }), await ownAds(tx, st.brand.id, addDaysIso(st.today, -89), st.today), st.today));
   return (
     <>
       <Title eyebrow="Competitors" title="Message gaps">What each brand talks about, next to your own ads. It covers ads that run now or started in the last 90 days.</Title>
