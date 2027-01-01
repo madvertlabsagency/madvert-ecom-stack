@@ -8,12 +8,13 @@
   var $ = function (s) { return dlg.querySelector(s); };
   var root = (window.Shopify && Shopify.routes && Shopify.routes.root) || '/';
   var API = '/apps/track/cod/';
-  var MAX = 5, RECOMMENDED = 2, MAIN_CODE = 'SHILAJIT10';   // one code per order; the main code wins
+  var MAX = 5, RECOMMENDED = 2;
   var products = {};
   try { products = JSON.parse(document.getElementById('CodProducts').textContent); } catch (e) { return; }
   var form = $('[data-cod-form]'), done = $('[data-cod-done]'), go = $('[data-cod-go]'), goText = $('[data-cod-go-text]'), alertBox = $('[data-cod-alert]');
   var FIELDS = ['firstName', 'lastName', 'phone', 'email', 'address', 'city'];
-  var items = [], fromCart = false, code = null, ticket = null, trigger = null, busy = false, finished = false;
+  var items = [], fromCart = false, codes = [], code = null,   // one code per order: of the checked codes, the one that takes the most off
+     ticket = null, trigger = null, busy = false, finished = false;
   var codeOnOffers = false, codeOff = false;   // codeOff: the customer removed the code, or it was refused
 
   function money(minor) {
@@ -36,12 +37,12 @@
   function sum(f) { return items.reduce(function (s, i) { return s + f(i); }, 0); }
   function subtotal() { return sum(function (i) { return i.c * i.q; }); }
   function afterOffers() { return sum(function (i) { return unit(i, i.q) * i.q; }); }
-  function discount() {
-    if (!code) return 0;
-    var on = items.filter(function (i) { return !i.x && (unit(i, i.q) === i.c || codeOnOffers) && (!code.products || code.products.indexOf(String(i.p)) > -1); });
+  function discount(c) {
+    c = c || code; if (!c) return 0;
+    var on = items.filter(function (i) { return !i.x && (unit(i, i.q) === i.c || codeOnOffers) && (!c.products || c.products.indexOf(String(i.p)) > -1); });
     var base = on.reduce(function (s, i) { return s + unit(i, i.q) * i.q; }, 0);
-    if (code.bp !== undefined) return Math.floor((base * code.bp + 5000) / 10000);
-    return Math.min(base, code.amountMinor * (code.each ? on.reduce(function (s, i) { return s + i.q; }, 0) : 1));
+    if (c.bp !== undefined) return Math.floor((base * c.bp + 5000) / 10000);
+    return Math.min(base, c.amountMinor * (c.each ? on.reduce(function (s, i) { return s + i.q; }, 0) : 1));
   }
   function total() { return afterOffers() - discount(); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; }
@@ -81,7 +82,13 @@
     });
     box.appendChild(set);
   }
+  function chooseCode() {
+    var was = code, most = 0; code = null;
+    codes.forEach(function (c) { var d = discount(c); if (d > most || !most) { most = d; code = c; } });
+    if (was && was !== code) $('[data-cod-code-msg]').textContent = '';
+  }
   function renderTotals() {
+    chooseCode();
     $('[data-cod-subtotal]').textContent = money(subtotal());
     var off = subtotal() - afterOffers(), cut = discount();
     $('[data-cod-offer-row]').hidden = !off; $('[data-cod-offer]').textContent = '−' + money(off);
@@ -106,33 +113,36 @@
   });
 
   /* ---------- Discount code: the one applied on the page, from an email link, or typed here ---------- */
-  function savedCode() {
-    var m = /(?:^|; )discount_code=([^;]+)/.exec(document.cookie);
-    try { var all = [window.eeOfferCode, store('eeOfferCode')].concat(m ? decodeURIComponent(m[1]).split(',') : []).filter(Boolean); return all.indexOf(MAIN_CODE) > -1 ? MAIN_CODE : all[0] || ''; } catch (e) { return ''; }
+  (function keepUrlCode() { var v = new URLSearchParams(location.search).get('discount'); if (v && /^[\w-]{2,40}$/.test(v)) store('eeUrlCode', v.toUpperCase()); })();
+  function savedCodes() {
+    var m = /(?:^|; )discount_code=([^;]+)/.exec(document.cookie), all = [store('eeUrlCode'), window.eeOfferCode, store('eeOfferCode')];
+    try { if (m) all = all.concat(decodeURIComponent(m[1]).split(',')); } catch (e) {}
+    return all.map(function (c) { return String(c || '').trim().toUpperCase(); }).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).slice(0, 4);
   }
   function applyCode(value, typed) {
     var msg = $('[data-cod-code-msg]'); value = String(value || '').trim().toUpperCase(); if (!value) return;
-    if (code && code.code === value) { msg.textContent = value + ' is already applied.'; return; }
+    var has = function (v) { return codes.some(function (c) { return c.code === v; }); };
+    if (has(value) && (!typed || code.code === value)) { if (typed) msg.textContent = value + ' is already applied.'; return; }
     if (typed) { codeOff = false; msg.textContent = 'Checking code…'; }
     post('code', { code: value }).then(function (r) {
       if (finished || codeOff) return;
       if (r.ok) {
-        var old = code && code.code !== r.code && discount() ? code : null;   // a code that takes nothing off here gives way
-        if (!old || old.code !== MAIN_CODE) code = r;
-        msg.textContent = old ? old.code + ' and ' + r.code + ' are the same kind of offer, so only one can be used. ' + code.code + ' is applied.' : '';
-        if (typed) $('[data-cod-code]').value = '';
+        if (!has(r.code)) codes.push(r);
+        renderTotals();
+        if (!typed) return;
+        $('[data-cod-code]').value = '';
+        msg.textContent = codes.length < 2 || !discount() ? '' : 'Only one code can be used per order. ' + (code.code === r.code ? r.code + ' takes the most off, so it is applied.' : code.code + ' already takes the same or more off, so it stays.');
       }
       else if (typed) msg.textContent = r.error === 'code_used' ? 'This code has already been used.' : r.error === 'limit' ? 'Please try again in a little while.' : 'This code is not valid. Please check the spelling.';
-      renderTotals();
     }).catch(function () { if (typed) msg.textContent = 'We could not check the code. Please try again.'; });
   }
   /* A code the customer copied on the page counts as chosen; one pasted here is applied at once. */
   document.addEventListener('copy', function () { var t = String(window.getSelection() || '').trim().toUpperCase(), box = document.querySelector('[data-offer-box]'); if (box && t && t === box.dataset.code) { store('eeOfferCode', t); codeOff = false; } });
   $('[data-cod-code]').addEventListener('paste', function (e) { var i = e.target; setTimeout(function () { applyCode(i.value, true); }); });
-  $('[data-cod-remove]').addEventListener('click', function () { dropCode(); $('[data-cod-code-msg]').textContent = ''; $('[data-cod-code]').value = ''; $('[data-cod-code]').focus(); });
+  $('[data-cod-remove]').addEventListener('click', function () { codes = []; dropCode(); $('[data-cod-code-msg]').textContent = ''; $('[data-cod-code]').value = ''; $('[data-cod-code]').focus(); });
   $('[data-cod-apply]').addEventListener('click', function () { applyCode($('[data-cod-code]').value, true); });
   $('[data-cod-code]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCode(e.target.value, true); } });
-  function dropCode() { code = null; codeOff = true; renderTotals(); }
+  function dropCode() { codes = codes.filter(function (c) { return c !== code; }); codeOff = true; renderTotals(); }   // a refused code gives way to the next best
 
   /* ---------- Fields ---------- */
   function mobile(v) { var m = /^(?:0092|92|0)?(3\d{9})$/.exec(v.replace(/\D/g, '')); return m && !/(\d)\1{6}$/.test(m[1]); }
@@ -240,7 +250,7 @@
     if (!dlg.open) dlg.showModal();
     document.documentElement.style.overflow = 'hidden';
     $('.cod__body').scrollTop = 0;
-    if (!code && !codeOff) applyCode(savedCode(), false);
+    if (!codeOff) savedCodes().forEach(function (c) { applyCode(c, false); });
     trackStart(); remindSoon(60000);
   }
   dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-cod-close]')) { if (!busy) dlg.close(); } });
@@ -321,6 +331,8 @@
   function success(order, who) {
     finished = true; store('eeCod', null); newTicketAfter(); clearTimeout(kTimer);
     var agreed = kEmail(); if (agreed && kOn()) subscribe(agreed);
+    /* Stops the reminder emails, also when the order has another email than the one Klaviyo knows this visitor by. */
+    if (kOn()) klaviyo.isIdentified(function (yes) { if (yes) klaviyo.track('Completed COD Order', { $event_id: order.eventId }); });
     trackPurchase(order, who);
     $('[data-cod-done-text]').textContent = 'Thank you, ' + who.firstName + '! We will send the details to ' + who.email + ' and contact you on ' + who.phone + ' for delivery.';
     $('[data-cod-number]').textContent = order.number; $('[data-cod-paid]').textContent = money(order.totalMinor) + ' cash';
@@ -328,7 +340,7 @@
     form.hidden = true; done.hidden = false; $('[data-cod-done-title]').focus();
     if (fromCart) fetch(root + 'cart/clear.js', { method: 'POST', credentials: 'same-origin' }).catch(function () {});
   }
-  function newTicketAfter() { ticket = null; code = null; }
+  function newTicketAfter() { ticket = null; codes = []; code = null; }
   form.addEventListener('submit', function (e) {
     e.preventDefault(); e.stopPropagation(); if (busy) return;
     showAlert('');

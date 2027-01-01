@@ -36,8 +36,8 @@ normal unpaid COD order (tag `COD form`, gateway `Cash on Delivery (COD)`).
   orders that used the code; cancelled orders give it back. The phone check covers the latest 250 orders with the code.
 - Multi-pack offers are set in `OFFERS` (cod.ts): 2 pieces 10% off, 3 or more 15% off, for Resin and Gummies. The form gets
   them from `cod/start`. Prices are whole rupees. `CODE_ON_OFFERS` says whether a
-  code also comes off multi-pack pieces (now: yes, after the offer). One code per order: the form keeps `SHILAJIT10` when
-  another code is entered too. The order carries an `offer` attribute.
+  code also comes off multi-pack pieces (now: yes, after the offer). One code per order: of the codes the customer has (email link
+  `?discount=`, offer box, typed), the form uses the one that takes the most off the chosen packs. The order carries an `offer` attribute.
   Shopify's own checkout does not know these offers, so a customer sent there pays the normal price.
 - The app can read only the last 60 days of orders, so a code used longer ago than that is not seen.
 - Delivery is free (`SHIPPING_MINOR`). Change it here and in the form if the store's rate changes.
@@ -52,7 +52,8 @@ Check in Events Manager that no second Purchase arrives for a form order before 
 Off until the theme setting "Klaviyo list ID" is filled. Then the form sends **Started COD Order** at most once per visit, when
 the customer closes the form, leaves the page, or stays a minute without ordering. It is sent only if Klaviyo already knows
 the visitor, or if the customer ticked the reminder box (unticked by default) and typed a valid email. Without the tick,
-nothing typed in the form goes to Klaviyo. A tick is stored as email consent with source "COD order form".
+nothing typed in the form goes to Klaviyo. A finished order sends **Completed COD Order** for known visitors, because
+Shopify's "Placed Order" goes to the order's email, which can be another profile; reminder flows must stop on both. A tick is stored as email consent with source "COD order form".
 Uses Klaviyo's public site ID only. Event properties: `$value`, `Items`, `checkout_url`, `line_items` (also under `$extra`,
 as in Shopify's event). `checkout_url` reopens the form with the same things (`?cod=<variant>:<quantity>,…`), on any device.
 In Klaviyo: a flow on this event with the same filters as the cart flow; the welcome, browse and site flows must also leave
