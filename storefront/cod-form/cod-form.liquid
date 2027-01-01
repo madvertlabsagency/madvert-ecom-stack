@@ -5,7 +5,7 @@
 {% enddoc %}
 <link rel="stylesheet" href="{{ 'cod-form.css' | asset_url }}" media="print" onload="this.media='all'">
 <script src="{{ 'cod-form.js' | asset_url }}" defer="defer"></script>
-<dialog class="cod" id="CodForm" aria-labelledby="CodTitle" data-pixel="{{ settings.cod_form_pixel | strip | escape }}">
+<dialog class="cod" id="CodForm" aria-labelledby="CodTitle" data-pixel="{{ settings.cod_form_pixel | strip | escape }}" data-klaviyo-site="{{ settings.cod_form_klaviyo_site | strip | escape }}" data-klaviyo-list="{{ settings.cod_form_klaviyo_list | strip | escape }}">
   <div class="cod__sheet">
     <div class="cod__head">
       <img class="cod__logo" src="{{ 'ee-logo-on-dark-600x483.png' | asset_url }}&width=240" alt="{{ shop.name | escape }}" width="75" height="60" loading="lazy">
@@ -19,7 +19,8 @@
           <div class="cod__f"><label for="CodFirst">First name</label><input id="CodFirst" name="firstName" autocomplete="given-name" maxlength="40" required aria-describedby="CodFirstErr"><p class="cod__err" id="CodFirstErr" hidden></p></div>
           <div class="cod__f"><label for="CodLast">Last name</label><input id="CodLast" name="lastName" autocomplete="family-name" maxlength="40" required aria-describedby="CodLastErr"><p class="cod__err" id="CodLastErr" hidden></p></div>
           <div class="cod__f cod__f--wide"><label for="CodPhone">Mobile number</label><input id="CodPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="03XX XXXXXXX" required aria-describedby="CodPhoneErr"><p class="cod__err" id="CodPhoneErr" hidden></p></div>
-          <div class="cod__f cod__f--wide"><label for="CodEmail">Email</label><input id="CodEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="name@gmail.com" required aria-describedby="CodEmailErr"><p class="cod__err" id="CodEmailErr" hidden></p><button type="button" class="cod__hint" data-cod-hint hidden></button></div>
+          <div class="cod__f cod__f--wide"><label for="CodEmail">Email</label><input id="CodEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="name@gmail.com" required aria-describedby="CodEmailErr"><p class="cod__err" id="CodEmailErr" hidden></p><button type="button" class="cod__hint" data-cod-hint hidden></button>
+            {%- if settings.cod_form_klaviyo_list != blank -%}<label class="cod__opt"><input type="checkbox" data-cod-optin><span>{{ settings.cod_form_optin | escape }}</span></label>{%- endif -%}</div>
           <div class="cod__f cod__f--wide"><label for="CodAddress">Full home address</label><textarea id="CodAddress" name="address" autocomplete="street-address" maxlength="200" rows="2" placeholder="House, street, area, nearby landmark" required aria-describedby="CodAddressErr"></textarea><p class="cod__err" id="CodAddressErr" hidden></p></div>
           <div class="cod__f cod__f--wide"><label for="CodCity">City</label><input id="CodCity" name="city" autocomplete="address-level2" maxlength="60" list="CodCities" required aria-describedby="CodCityErr"><p class="cod__err" id="CodCityErr" hidden></p>
             <datalist id="CodCities">{%- assign cities = 'Karachi,Lahore,Islamabad,Rawalpindi,Faisalabad,Multan,Peshawar,Quetta,Hyderabad,Sialkot,Gujranwala,Bahawalpur,Sargodha,Sukkur,Abbottabad,Mardan,Gujrat,Sahiwal,Rahim Yar Khan,Larkana,Jhelum,Okara,Sheikhupura,Dera Ghazi Khan,Mirpur,Muzaffarabad,Gilgit,Swat' | split: ',' -%}{%- for c in cities -%}<option value="{{ c }}">{%- endfor -%}</datalist></div>

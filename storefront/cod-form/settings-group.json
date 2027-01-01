@@ -48,6 +48,24 @@
       "label": "Meta Pixel ID",
       "default": "2979301255581879",
       "info": "Orders made in the form are reported to this pixel. Leave empty to stop."
+    },
+    {
+      "type": "text",
+      "id": "cod_form_klaviyo_list",
+      "label": "Klaviyo list ID",
+      "info": "Customers who tick the reminder box join this list. Leave empty to turn off the box and the \"Started COD Order\" event."
+    },
+    {
+      "type": "text",
+      "id": "cod_form_klaviyo_site",
+      "label": "Klaviyo public site ID",
+      "default": "TXAvSe"
+    },
+    {
+      "type": "text",
+      "id": "cod_form_optin",
+      "label": "Reminder box text",
+      "default": "Email me a reminder and offers. I can unsubscribe anytime."
     }
   ]
 }
