@@ -194,6 +194,8 @@
   function trackPurchase(order, who) {
     if (store('eeCodP') === order.eventId) return; store('eeCodP', order.eventId);
     try { (window.dataLayer = window.dataLayer || []).push({ event: 'ee_cod_order', ee_order: order.number, value: order.totalMinor / 100, currency: 'PKR' }); } catch (e) {}
+    // Google Analytics runs in a Shopify custom pixel, which can't see this page's dataLayer; it listens for this event instead.
+    try { if (window.Shopify && Shopify.analytics && Shopify.analytics.publish) Shopify.analytics.publish('ee_cod_purchase', { transaction_id: String(order.number), value: order.totalMinor / 100, currency: 'PKR', coupon: code ? code.code : '', items: items.map(function (i) { return { item_id: String(i.v), item_name: i.t, quantity: i.q }; }) }); } catch (e) {}
     if (!loadPixel()) return;
     // fbevents hashes these in the browser before sending
     fbq('init', pixel, { em: who.email.toLowerCase(), ph: '92' + who.phone.replace(/\D/g, '').slice(-10), fn: who.firstName.toLowerCase(), ln: who.lastName.toLowerCase(), ct: who.city.toLowerCase().replace(/[^a-z]/g, ''), country: 'pk' });
@@ -329,11 +331,12 @@
     showAlert('Your order did not go through. Please try once more.', true);
   }
   function success(order, who) {
-    finished = true; store('eeCod', null); newTicketAfter(); clearTimeout(kTimer);
+    finished = true; store('eeCod', null); clearTimeout(kTimer);
     var agreed = kEmail(); if (agreed && kOn()) subscribe(agreed);
     /* Stops the reminder emails, also when the order has another email than the one Klaviyo knows this visitor by. */
     if (kOn()) klaviyo.isIdentified(function (yes) { if (yes) klaviyo.track('Completed COD Order', { $event_id: order.eventId }); });
     trackPurchase(order, who);
+    newTicketAfter();   // after the reports above, which need the code
     $('[data-cod-done-text]').textContent = 'Thank you, ' + who.firstName + '! We will send the details to ' + who.email + ' and contact you on ' + who.phone + ' for delivery.';
     $('[data-cod-number]').textContent = order.number; $('[data-cod-paid]').textContent = money(order.totalMinor) + ' cash';
     var a = $('[data-cod-track]'); a.href = a.href.split('#')[0] + '#t=' + order.trackToken;

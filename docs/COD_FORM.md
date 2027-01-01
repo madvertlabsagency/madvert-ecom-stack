@@ -48,6 +48,10 @@ Shopify's pixel reports only Shopify's checkout, so the form sends `InitiateChec
 per order with event id `cod_<order id>`, value in PKR as charged. It respects the store's customer-privacy setting.
 Check in Events Manager that no second Purchase arrives for a form order before going live.
 
+## Google Analytics
+A finished order publishes `ee_cod_purchase` (order number, total, code, items; no personal data) with `Shopify.analytics`; the
+store's Google Analytics custom pixel listens for it.
+
 ## Klaviyo reminder for unfinished forms
 Off until the theme setting "Klaviyo list ID" is filled. Then the form sends **Started COD Order** at most once per visit, when
 the customer closes the form, leaves the page, or stays a minute without ordering. It is sent only if Klaviyo already knows

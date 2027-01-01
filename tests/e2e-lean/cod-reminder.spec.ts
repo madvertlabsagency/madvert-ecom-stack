@@ -18,7 +18,7 @@ async function open(page: Page, opt: { known?: boolean; list?: string; query?: s
   await page.exposeFunction('sent', (s: string) => { sent.push(s); });
   await page.route('**/*', (r) => {
     const u = new URL(r.request().url()), f = u.pathname.split('/').pop()!;
-    if (u.pathname === '/products/resin') return r.fulfill({ contentType: 'text/html', body: `<script>window.klaviyo={track:(n,d)=>sent('track '+n+' '+(d.checkout_url||d.$event_id)),identify:(d,cb)=>{sent('identify '+d.email);cb()},isIdentified:(cb)=>cb(${Boolean(opt.known)})}</script>
+    if (u.pathname === '/products/resin') return r.fulfill({ contentType: 'text/html', body: `<script>window.Shopify={analytics:{publish:(n,d)=>{window.ga=[n,d]}}};window.klaviyo={track:(n,d)=>sent('track '+n+' '+(d.checkout_url||d.$event_id)),identify:(d,cb)=>{sent('identify '+d.email);cb()},isIdentified:(cb)=>cb(${Boolean(opt.known)})}</script>
       <form><input type="hidden" name="id" value="${RESIN}"><button data-buy-now>Buy now</button></form>${form}` });
     if (u.pathname.startsWith('/a/') && /\.(js|css)$/.test(f)) return r.fulfill({ path: DIR + f, contentType: f.endsWith('css') ? 'text/css' : 'text/javascript' });
     if (u.pathname === '/client/subscriptions') { if (r.request().method() === 'POST') sent.push(`subscribe ${r.request().postDataJSON().data.attributes.profile.data.attributes.email}`);
@@ -82,6 +82,8 @@ test('a refused code gives way to the next one, and a finished order stops the r
   await page.getByRole('button', { name: /Confirm order/ }).click();
   await expect(page.locator('[data-cod-done]')).toBeVisible();
   expect(f.sent).toEqual(['order USED 309900', 'order SHILAJIT10 359910', 'track Completed COD Order cod_1']);
+  // Google Analytics, through the store's custom pixel: the order with the code it used, no personal data
+  expect(await page.evaluate(() => (window as unknown as { ga: unknown }).ga)).toEqual(['ee_cod_purchase', { transaction_id: '#1', value: 3599.1, currency: 'PKR', coupon: 'SHILAJIT10', items: [{ item_id: RESIN, item_name: 'Resin', quantity: 1 }] }]);
 });
 test('an order from a visitor Klaviyo does not know sends nothing', async ({ page }) => {
   const f = await open(page);
