@@ -113,3 +113,13 @@ Read docs/research/RESEARCH_ARCHITECTURE.md, PRODUCT_SCORING_RULES.md and EVIDEN
     untrusted, facts need a URL retrieved in the run. Output is a suggestion a person records.
 48. Fictional demo rows only in `is_demo` brands (trigger `research.fictional_guard`).
 49. Research tests: `tests/unit/research-engine.test.ts`, `tests/db/research.test.ts`, `tests/e2e/research.spec.ts`.
+
+## Madvert Lens (`/lens`, `lens` schema, `src/modules/lens`)
+
+Read docs/lens/LENS.md first.
+
+50. **Competitor spend, sales and ROAS are not public.** Never store, estimate or show them. "Likely winner" means only that the ad ran long enough.
+51. **Days count to the day the source last saw the ad** (`seenOn`, `data_through`), never to today.
+52. Keep at most 160 characters of a competitor's text and link to the Meta Ad Library for the rest. Briefs carry the pattern, never their words, pictures or claims.
+53. **Growth owns ad results.** Lens reads them; collector rows go through `importAdRows`, which never replaces rows from the Meta API.
+54. Lens is our own product: do not copy another tool's name, artwork, wording or screens.

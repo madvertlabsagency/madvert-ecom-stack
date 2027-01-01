@@ -1,8 +1,8 @@
-import { Boxes, Building2, FlaskConical, LayoutDashboard, Megaphone, Truck, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { Boxes, Aperture, Building2, FlaskConical, LayoutDashboard, Megaphone, Truck, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
-  executive: LayoutDashboard, finance: Wallet, supply: Boxes, marketing: Megaphone, customers: Users, research: FlaskConical, logistics: Truck, company: Building2,
+  executive: LayoutDashboard, finance: Wallet, supply: Boxes, marketing: Megaphone, lens: Aperture, customers: Users, research: FlaskConical, logistics: Truck, company: Building2,
 };
 
 /** An app's icon on its own colour. The colour comes from `data-app` (globals.css). */

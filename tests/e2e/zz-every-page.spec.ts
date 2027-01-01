@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 
 const APP = process.env.E2E_APP_URL!;
-const START = ['/apps', '/connections', '/brands', '/team', '/audit', '/dashboard', '/profit', '/supply', '/marketing', '/customers', '/research', '/track'];
+const START = ['/apps', '/connections', '/brands', '/team', '/audit', '/dashboard', '/profit', '/supply', '/marketing', '/lens', '/customers', '/research', '/track'];
 const session = 'base64-' + Buffer.from(JSON.stringify({ access_token: 'e2e-access-token', token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: 'e2e-refresh',
   user: { id: '00000000-0000-4000-8000-00000000e2e0', aud: 'authenticated', role: 'authenticated', email: 'owner@e2e.local' } })).toString('base64url');
 

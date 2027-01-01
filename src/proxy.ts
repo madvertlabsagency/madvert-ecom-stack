@@ -6,7 +6,7 @@ import { createServerClient } from '@supabase/ssr';
  * 2. Refreshes the Supabase session cookie for admin pages and sends signed-out visitors to /login.
  * Authorization itself happens server-side in every page/action (requireStaff + RLS), not here.
  */
-const PUBLIC_PREFIXES = ['/api/proxy', '/api/webhooks', '/api/jobs', '/api/cron', '/api/health', '/login', '/auth'];
+const PUBLIC_PREFIXES = ['/api/proxy', '/api/webhooks', '/api/jobs', '/api/cron', '/api/health', '/api/lens', '/login', '/auth'];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
