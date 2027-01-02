@@ -69,10 +69,10 @@ test.describe.serial('Madvert Analytics', () => {
 
   test('collects new ads only after a working key is saved and somebody presses the button', async () => {
     await page.goto(`${APP}/lens/competitors`); await expect(page.getByRole('button', { name: 'Get new ads' })).toHaveCount(0);
-    await page.goto(`${APP}/lens/settings`); await page.getByLabel('API key').fill('a-wrong-key-1234567890'); await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.goto(`${APP}/lens/agency/credits`); await page.getByLabel('API key').fill('a-wrong-key-1234567890'); await page.getByRole('button', { name: 'Connect', exact: true }).click();
     await page.waitForURL(/err=/); await expect(page.getByText('refused the key').first()).toBeVisible();
     await page.getByLabel('API key').fill('e2e-ad-library-key-1'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await page.waitForURL(/ok=/);
-    expect(await page.content()).not.toContain('e2e-ad-library-key-1'); await shot('settings', true);
+    expect(await page.content()).not.toContain('e2e-ad-library-key-1'); await expect(page.getByText('Credits left now')).toBeVisible(); await shot('credits', true); await page.goto(`${APP}/lens/settings`); await shot('settings', true);
     await page.goto(`${APP}/lens/competitors`); await page.getByRole('button', { name: 'Get new ads' }).click(); await page.waitForURL(/ok=/);
     await expect(page.getByText(/running ads? checked, \d+ credits? used/)).toBeVisible({ timeout: 30_000 }); await shot('brands-refreshed', true);
     await page.goto(`${APP}/lens/discover?q=library`); await expect(page.getByText('Fresh launch').first()).toBeVisible();
@@ -108,15 +108,40 @@ test.describe.serial('Madvert Analytics', () => {
     const url = (await page.locator('code').innerText()).trim(); expect(url).toContain('/join#'); await shot('team', true);
     const guest = await browser.newPage(); await guest.goto(url); await expect(guest.getByRole('heading', { name: 'You are invited' })).toBeVisible(); expect(guest.url()).toBe(`${APP}/join`); if (SHOTS) await guest.screenshot({ path: `${SHOTS}/join.png` });
     await guest.goto(`${APP}/login?next=/lens`); if (SHOTS) await guest.screenshot({ path: `${SHOTS}/login.png` }); await guest.close();
-    await page.goto(`${APP}/lens/projects`); await shot('projects', true);
     const seen = new Set<string>(), todo = ['/lens'];
     while (todo.length) { const p = todo.pop()!; if (seen.has(p)) continue; seen.add(p); const r = await page.request.get(APP + p); expect(r.status(), p).toBe(200); for (const m of (await r.text()).matchAll(/href="(\/lens(?:\/[a-z-]+){0,2})"/g)) if (!seen.has(m[1]!) && !m[1]!.includes('export')) todo.push(m[1]!); }
+  });
+
+  test('agency adds a client, who signs in to their own company and sets it up alone', async ({ browser }) => {
+    const mail = `owner-${RUN}@gracy.pk`, pass = `Gracy pass ${RUN}`;
+    await page.goto(`${APP}/lens/projects`); await expect(page).toHaveURL(/\/lens\/agency$/); await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Brands' })).toHaveCount(0);
+    await page.getByLabel('Company name').fill('Gracy Look'); await page.getByLabel('Login email').fill('owner@e2e.local'); await page.getByLabel('Password', { exact: true }).fill('short');
+    await page.getByRole('button', { name: 'Make a strong password' }).click(); expect((await page.getByLabel('Password', { exact: true }).inputValue()).length).toBe(14);
+    await page.getByLabel('Login email').fill(mail); await page.getByLabel('Password', { exact: true }).fill(pass); await shot('agency-form', true);
+    await page.getByRole('button', { name: 'Create client account' }).click(); await expect(page.getByText('Login ready')).toBeVisible(); await expect(page.getByText(pass)).toBeVisible(); await shot('agency', true);
+    await page.getByRole('link', { name: 'Logins and limits of Gracy Look' }).click(); await expect(page.getByRole('heading', { level: 1, name: 'Gracy Look' })).toBeVisible(); await shot('agency-client', true);
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await c.route(/^https:\/\//, (r) => r.abort());
+    const guest = await c.newPage(), gshot = async (n: string) => { if (SHOTS) { await guest.waitForTimeout(500); await guest.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true }); } };
+    await guest.goto(`${APP}/login?next=/lens`); await guest.getByLabel('Email').fill(mail); await guest.getByLabel('Password').fill('wrong password'); await guest.getByRole('button', { name: 'Sign in' }).click(); await expect(guest.getByText('incorrect')).toBeVisible();
+    await guest.getByLabel('Email').fill(mail); await guest.getByLabel('Password').fill(pass); await guest.getByRole('button', { name: 'Sign in' }).click();
+    await guest.waitForURL(/\/lens\/setup/); await expect(guest.getByLabel('Company name')).toHaveValue('Gracy Look'); await gshot('setup-1');
+    await guest.getByLabel('Website').fill('gracylook.pk'); await guest.getByRole('button', { name: 'Save and continue' }).click(); await guest.waitForURL(/step=2/);
+    await guest.getByLabel('Brand name, as on Facebook').fill('Rival Store'); await guest.getByRole('button', { name: 'Add brand' }).click(); await expect(guest.getByText('Following 1')).toBeVisible(); await gshot('setup-2');
+    await guest.getByRole('link', { name: 'Continue' }).click(); await guest.waitForURL(/step=3/); await gshot('setup-3');
+    await guest.getByRole('link', { name: 'Do it later' }).click(); await guest.waitForURL(/step=4/); await gshot('setup-4');
+    await guest.getByRole('button', { name: 'Finish', exact: true }).click(); await guest.waitForURL(/\/lens\?ok=/); await gshot('client-home');
+    // Nothing of the agency or of another company, on any page the client can open.
+    const seen = new Set<string>(), todo = ['/lens'];
+    while (todo.length) { const p = todo.pop()!; if (seen.has(p)) continue; seen.add(p); const r = await guest.request.get(APP + p), t = await r.text(); expect(r.status(), p).toBe(200); expect(t, p).not.toContain('Lens Base'); expect(t, p).not.toContain('/lens/agency'); for (const m of t.matchAll(/href="(\/lens(?:\/[a-z-]+){0,2})"/g)) if (!seen.has(m[1]!)) todo.push(m[1]!); }
+    expect(seen.has('/lens/team')).toBe(true);
+    for (const p of ['/lens/agency', '/lens/agency/credits', '/lens/projects', '/track', '/profit', '/apps']) { await guest.goto(APP + p); expect(new URL(guest.url()).pathname, p).toBe('/lens'); }
+    await guest.goto(`${APP}/lens/account`); await guest.getByLabel('Present password').fill(pass); await guest.getByLabel('New password').fill(`${pass} new`); await guest.getByRole('button', { name: 'Change password' }).click(); await ok(guest); await c.close();
   });
 
   test('fits a phone and dark mode', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const wide: string[] = [];
-    for (const p of ['', '/creatives', '/creatives?v=table', '/launches', '/leaderboard', '/compare', '/discover', '/competitors', '/gaps', '/boards', '/reports', '/settings', '/trending', '/creators', '/insights', '/briefs', '/briefs/new', '/production', '/connect', '/team', '/projects', '/reports/weekly', '/competitors/add']) {
+    for (const p of ['', '/creatives', '/creatives?v=table', '/launches', '/leaderboard', '/compare', '/discover', '/competitors', '/gaps', '/boards', '/reports', '/settings', '/trending', '/creators', '/insights', '/briefs', '/briefs/new', '/production', '/connect', '/team', '/account', '/agency', '/agency/credits', '/setup', '/setup?step=2', '/setup?step=4', '/reports/weekly', '/competitors/add']) {
       await page.goto(`${APP}/lens${p}`); await shot(`m${p.replace(/\W/g, '-')}`);
       if (await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) > 1) wide.push(p);
     }

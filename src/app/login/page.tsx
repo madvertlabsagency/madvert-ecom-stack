@@ -18,7 +18,8 @@ async function signIn(form: FormData) {
   const { error } = await sb.auth.signInWithPassword({ email, password });
   if (error) redirect(`/login?e=invalid&next=${encodeURIComponent(next)}`);
   const to = afterSignIn(next);
-  redirect(to === '/apps' && isAnalyticsHost((await headers()).get('host')) ? '/lens' : to);
+  // The agency starts in its agency view; that page sends everybody else on to their own company.
+  redirect(to === '/lens' || (to === '/apps' && isAnalyticsHost((await headers()).get('host'))) ? '/lens/agency' : to);
 }
 
 export default async function Login({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -29,9 +30,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
         {lens ? <div className="mb-8 flex justify-center"><AnalyticsLogo className="scale-150" /></div> : <EarthlyLogo className="mx-auto mb-6 h-36" />}
         <Card className="rounded-3xl p-7">
         <h1 className="text-gradient text-2xl font-extrabold tracking-tight">Sign in</h1>
-        <p className="mb-6 mt-1 text-sm text-muted">{lens ? 'Use the account from your invite.' : 'One login for all your apps. Accounts are created by an administrator.'}</p>
+        <p className="mb-6 mt-1 text-sm text-muted">{lens ? 'Use the email and password you were given.' : 'One login for all your apps. Accounts are created by an administrator.'}</p>
         {sp.e === 'invalid' && <Notice tone="bad">Email or password is incorrect.</Notice>}
-        {sp.e === 'noproject' && <Notice tone="warn">This account has no project yet. Ask the person who invited you for a new link.</Notice>}
+        {sp.e === 'noproject' && <Notice tone="warn">This account has no project yet. Ask your agency for access.</Notice>}
         {sp.e === 'config' && <Notice tone="warn">Authentication is not configured on this deployment.</Notice>}
         <form action={signIn} className="grid gap-4">
           <input type="hidden" name="next" value={sp.next ?? '/'} />

@@ -1,6 +1,6 @@
 /**
  * "Get new ads": a person starts one collection. It works through the followed brands in steps, so a long list survives the
- * time limit of a single request (/api/lens/refresh starts itself again). One run at a time for the whole organization.
+ * time limit of a single request (/api/lens/refresh starts itself again). One run at a time for a company, within its credit limit.
  */
 import type { Tx } from '@/core/db';
 import { asSystem } from '@/core/db';
@@ -37,9 +37,17 @@ export async function removeSource(tx: Tx, c: Ctx) {
     await audit(tx, { brandId: old.brand_id, actorUserId: c.userId, action: 'lens.source.removed', entityType: 'integration', entityId: old.id });
   }
 }
-async function savedKey(tx: Tx, brandId: string) {
+export async function savedKey(tx: Tx, brandId: string) {
   const c = await connection(tx, brandId), [s] = c ? await tx`select ciphertext from core.integration_secrets where owner_kind = 'connection' and owner_id = ${c.id} and name = 'api_key'` : [];
   return c && s ? { id: c.id, key: decrypt(s.ciphertext as string) } : null;
+}
+
+/** Credits of the ad service this company used in the current month, and what is left of the limit the agency set. */
+export async function creditsOf(tx: Tx, brandId: string) {
+  const [r] = await tx`select coalesce((select sum(credits) from lens.refreshes x where x.brand_id = b.id and x.created_at >= date_trunc('month', now() at time zone b.timezone) at time zone b.timezone), 0)::int as used, s.monthly_credits as most, coalesce(s.credits_per_brand, 10) as per_brand
+    from core.brands b left join lens.settings s on s.brand_id = b.id where b.id = ${brandId}`;
+  const used = (r?.used as number) ?? 0, most = (r?.most as number | null) ?? null;
+  return { used, most, perBrand: (r?.per_brand as number) ?? 10, left: most === null ? Infinity : Math.max(0, most - used) };
 }
 
 export async function lastRefresh(tx: Tx, brandId: string): Promise<Refresh | null> {
@@ -49,10 +57,10 @@ export async function lastRefresh(tx: Tx, brandId: string): Promise<Refresh | nu
 }
 export async function openRefresh(tx: Tx, c: Ctx, competitorId: string | null): Promise<string> {
   if ((await sourceStatus(tx, c.brandId)) === 'none') throw new Error('Connect the ad source in Settings first.');
-  const [org] = await tx`select organization_id as id from core.brands where id = ${c.brandId}`;
-  await tx`select pg_advisory_xact_lock(hashtext(${`lens.refresh.${org!.id}`}))`;
-  const busy = await tx`select 1 from lens.refreshes r join core.brands b on b.id = r.brand_id where b.organization_id = ${org!.id} and r.status = 'running' and r.beat_at > now() - ${SILENT}::interval`;
+  await tx`select pg_advisory_xact_lock(hashtext(${`lens.refresh.${c.brandId}`}))`;
+  const busy = await tx`select 1 from lens.refreshes where brand_id = ${c.brandId} and status = 'running' and beat_at > now() - ${SILENT}::interval`;
   if (busy.length) throw new Error('A collection is already running. Wait until it has finished.');
+  if ((await creditsOf(tx, c.brandId)).left <= 0) throw new Error('The ad credits of this month are used up. Ask your agency for more.');
   const ids = (await tx`select id from lens.competitors where brand_id = ${c.brandId} and status <> 'paused' and (${competitorId}::uuid is null or id = ${competitorId}) order by last_synced_at nulls first`).map((x) => x.id as string);
   if (!ids.length) throw new Error(competitorId ? 'Brand not found, or its collection is paused.' : 'Add a brand first.');
   const [r] = await tx`insert into lens.refreshes (brand_id, todo, total, requested_by) values (${c.brandId}, ${ids}, ${ids.length}, ${c.userId}) returning id`;
@@ -70,27 +78,34 @@ export async function lostRefresh(tx: Tx): Promise<string | null> {
 const add = (id: string, n: { ads?: number; transcripts?: number; credits?: number; note?: string; done?: string }) => asSystem((tx) => tx`update lens.refreshes set ads = ads + ${n.ads ?? 0}, transcripts = transcripts + ${n.transcripts ?? 0}, credits = credits + ${n.credits ?? 0},
   notes = notes || ${n.note ? [n.note] : []}, todo = case when ${n.done ?? null}::uuid is null then todo else array_remove(todo, ${n.done ?? null}::uuid) end, beat_at = now() where id = ${id}`);
 
-async function collectBrand(run: string, brandId: string, id: string, src: AdSource, today: string) {
+interface Purse { left: number; perBrand: number }
+const SPENT = 'The ad credits of this month are used up, so the rest was left out.';
+async function collectBrand(run: string, brandId: string, id: string, src: AdSource, today: string, purse: Purse) {
   const [c] = await asSystem((tx) => tx`select id, name, page_id, domain from lens.competitors where id = ${id} and brand_id = ${brandId}`);
   if (!c) return add(run, { done: id });
   let pageId = c.page_id as string | null, credits = 0;
-  if (!pageId) {
-    const hit = await src.findPage(c.name); credits = hit.credits; pageId = hit.page?.id ?? null;
-    if (!pageId) return add(run, { done: id, credits, note: `${c.name}: no single Facebook page has exactly this name.` });
-    const linked = await asSystem((tx) => tx`update lens.competitors set page_id = ${pageId} where id = ${id} and not exists (select 1 from lens.competitors x where x.brand_id = ${brandId} and x.page_id = ${pageId}) returning id`);
-    if (!linked.length) return add(run, { done: id, credits, note: `${c.name}: its page is already on your list under another name.` });
-  }
-  const b = await src.brandAds(pageId, today); credits += b.credits;
-  await asSystem(async (tx) => {
-    // The library shows one of several equal ads, so a missing ad counts as stopped only when no running ad has the same message.
-    const running = new Set(b.ads.filter((a) => a.status === 'active').map((a) => conceptKey(a.text ?? null, a.headline ?? null)));
-    const held = b.complete && b.ads.length ? (await tx`select external_id, concept from lens.competitor_ads where competitor_id = ${id} and status = 'active'`).filter((a) => running.has(a.concept)).map((a) => a.external_id as string) : [];
-    for (let i = 0; i < Math.max(1, b.ads.length); i += 200) {
-      const last = i + 200 >= b.ads.length, activeIds = last && b.complete && b.ads.length ? [...b.ads.filter((a) => a.status === 'active').map((a) => a.id), ...held] : undefined;
-      await ingestCompetitor(tx, brandId, CompetitorSchema.parse({ kind: 'competitor', source: src.name, asOf: today, competitor: { pageId, name: b.name ?? c.name, logoUrl: b.logoUrl, domain: c.domain }, ads: b.ads.slice(i, i + 200), ...(activeIds ? { activeIds } : {}) }));
+  const may = Math.min(purse.left, purse.perBrand + (pageId ? 0 : 1));
+  try {
+    if (!pageId) {
+      const hit = await src.findPage(c.name); credits = hit.credits; pageId = hit.page?.id ?? null;
+      if (!pageId) return add(run, { done: id, credits, note: `${c.name}: no single Facebook page has exactly this name.` });
+      const linked = await asSystem((tx) => tx`update lens.competitors set page_id = ${pageId} where id = ${id} and not exists (select 1 from lens.competitors x where x.brand_id = ${brandId} and x.page_id = ${pageId}) returning id`);
+      if (!linked.length) return add(run, { done: id, credits, note: `${c.name}: its page is already on your list under another name.` });
     }
-  });
-  await add(run, { done: id, ads: b.ads.length, credits, ...(b.ads.length ? b.complete ? {} : { note: `${c.name}: only a part of its ads could be read.` } : { note: `${c.name}: no running ads in the library now.` }) });
+    const most = may - credits;
+    if (most < 1) return add(run, { done: id, credits, note: `${c.name}: no credit was left for its ads.` });
+    const b = await src.brandAds(pageId, today, most); credits += b.credits;
+    await asSystem(async (tx) => {
+      // The library shows one of several equal ads, so a missing ad counts as stopped only when no running ad has the same message.
+      const running = new Set(b.ads.filter((a) => a.status === 'active').map((a) => conceptKey(a.text ?? null, a.headline ?? null)));
+      const held = b.complete && b.ads.length ? (await tx`select external_id, concept from lens.competitor_ads where competitor_id = ${id} and status = 'active'`).filter((a) => running.has(a.concept)).map((a) => a.external_id as string) : [];
+      for (let i = 0; i < Math.max(1, b.ads.length); i += 200) {
+        const last = i + 200 >= b.ads.length, activeIds = last && b.complete && b.ads.length ? [...b.ads.filter((a) => a.status === 'active').map((a) => a.id), ...held] : undefined;
+        await ingestCompetitor(tx, brandId, CompetitorSchema.parse({ kind: 'competitor', source: src.name, asOf: today, competitor: { pageId, name: b.name ?? c.name, logoUrl: b.logoUrl, domain: c.domain }, ads: b.ads.slice(i, i + 200), ...(activeIds ? { activeIds } : {}) }));
+      }
+    });
+    await add(run, { done: id, ads: b.ads.length, credits, ...(b.ads.length ? b.complete ? {} : { note: `${c.name}: the ${b.ads.length} most shown ads were read, because of the credit limit.` } : { note: `${c.name}: no running ads in the library now.` }) });
+  } finally { purse.left -= credits; }
 }
 
 /** One step. Returns 'more' when it ran out of time and has to be called again. */
@@ -101,23 +116,28 @@ export async function stepRefresh(run: string, o: { budgetMs: number; source?: A
   const src = o.source ?? (con ? scrapeCreators(con.key) : null);
   if (!src) { await asSystem((tx) => endRefresh(tx, run, 'failed', 'The ad source was disconnected.')); return 'failed'; }
   const todo = [...(r.todo as string[])];
-  let stop: SourceError | null = null;
+  const wallet = await asSystem((tx) => creditsOf(tx, brandId)), purse: Purse = { left: wallet.left, perBrand: wallet.perBrand };
+  let stop: SourceError | null = null, spent = false;
   const work = async () => { for (let id = todo.shift(); id && !stop && Date.now() < until; id = todo.shift()) {
-    try { await collectBrand(run, brandId, id, src, today); }
+    if (purse.left < 1) { spent = true; return; }
+    try { await collectBrand(run, brandId, id, src, today, purse); }
     catch (e) {
       if (e instanceof SourceError && e.kind !== 'other') { stop = e; return; }
       const [n] = await asSystem((tx) => tx`select name from lens.competitors where id = ${id!}`);
       if (!(e instanceof SourceError)) console.error('lens refresh', (e as Error).message);
       await add(run, { done: id, note: `${n?.name ?? 'A brand'}: ${e instanceof SourceError ? e.message : 'its ads could not be saved.'}` });
     } } };
-  await Promise.all([work(), work(), work()]);
+  // With a limit the brands run one after another, so together they can never pass it.
+  await Promise.all(wallet.most === null ? [work(), work(), work()] : [work()]);
   const fail = async (e: SourceError) => { await asSystem(async (tx) => { await endRefresh(tx, run, 'failed', e.message); if (e.kind === 'key' && con) await tx`update core.integration_connections set status = 'error' where id = ${con.id}`; }); return 'failed' as const; };
   if (stop) return fail(stop);
-  if ((await asSystem((tx) => tx`select 1 from lens.refreshes where id = ${run} and cardinality(todo) > 0`)).length) return 'more';
+  if (spent) { await asSystem((tx) => tx`update lens.refreshes set todo = '{}', notes = notes || ${[SPENT]} where id = ${run}`); }
+  else if ((await asSystem((tx) => tx`select 1 from lens.refreshes where id = ${run} and cardinality(todo) > 0`)).length) return 'more';
   for (const a of await asSystem((tx) => tx`select id, external_id, duration_s from lens.competitor_ads where brand_id = ${brandId} and transcript_state = 'requested' order by transcript_requested_at limit 40`)) {
     if (Date.now() > until) return 'more';
+    if (purse.left < 1) break;
     try {
-      const t = await src.transcript(a.external_id);
+      const t = await src.transcript(a.external_id); purse.left -= t.credits;
       if (t.text) await asSystem((tx) => ingestTranscripts(tx, brandId, { kind: 'transcripts', source: src.name, items: [{ id: a.external_id, segments: sentences(t.text!) }] }));
       else await asSystem((tx) => tx`update lens.competitor_ads set transcript_state = 'unavailable' where id = ${a.id}`);
       await add(run, { credits: t.credits, transcripts: t.text ? 1 : 0 });

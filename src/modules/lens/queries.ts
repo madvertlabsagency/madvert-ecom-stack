@@ -2,10 +2,10 @@ import type { Tx } from '@/core/db';
 import { addDaysIso } from '@/modules/growth/metrics';
 import { addTotals, adSignal, awarenessOf, daysRun, emptyTotals, launchState, lengthKey, median, namePart, percentile, ratios, styleOf, type Awareness, type LaunchState, type Ratios, type Tier, type Totals } from './rules';
 
-export interface LensSettings { winner_days: number; min_impressions: number }
+export interface LensSettings { winner_days: number; min_impressions: number; industry: string | null; setup_done: boolean; monthly_credits: number | null; credits_per_brand: number }
 export async function lensSettings(tx: Tx, brandId: string): Promise<LensSettings> {
-  const [s] = await tx<LensSettings[]>`select winner_days, min_impressions from lens.settings where brand_id = ${brandId}`;
-  return s ?? { winner_days: 30, min_impressions: 1000 };
+  const [s] = await tx<LensSettings[]>`select winner_days, min_impressions, industry, setup_done_at is not null as setup_done, monthly_credits, credits_per_brand from lens.settings where brand_id = ${brandId}`;
+  return s ?? { winner_days: 30, min_impressions: 1000, industry: null, setup_done: false, monthly_credits: null, credits_per_brand: 10 };
 }
 
 // --- Competitors --------------------------------------------------------------------------------------------------

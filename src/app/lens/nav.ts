@@ -6,5 +6,7 @@ export const LENS_NAV: LensNav[] = [
   { group: 'Discover', items: [{ label: 'Trending', href: '/lens/trending', icon: 'flame' }, { label: 'Discover ads', href: '/lens/discover', icon: 'search' }, { label: 'Creators', href: '/lens/creators', icon: 'users' }] },
   { group: 'Competitors', items: [{ label: 'Brands', href: '/lens/competitors', icon: 'target' }, { label: 'Message gaps', href: '/lens/gaps', icon: 'grid' }, { label: 'Boards', href: '/lens/boards', icon: 'board' }] },
   { group: 'Create', items: [{ label: 'Creative briefs', href: '/lens/briefs', icon: 'pen' }, { label: 'Production', href: '/lens/production', icon: 'film' }] },
-  { group: 'Setup', items: [{ label: 'Ad accounts', href: '/lens/connect', icon: 'plug' }, { label: 'Team', href: '/lens/team', icon: 'key' }, { label: 'Projects', href: '/lens/projects', icon: 'folder' }, { label: 'Settings', href: '/lens/settings', icon: 'sliders' }] },
+  { group: 'Setup', items: [{ label: 'Ad accounts', href: '/lens/connect', icon: 'plug' }, { label: 'Team', href: '/lens/team', icon: 'key' }, { label: 'Settings', href: '/lens/settings', icon: 'sliders' }, { label: 'My password', href: '/lens/account', icon: 'lock' }] },
 ];
+/** Shown instead of LENS_NAV while the agency looks at all its companies. */
+export const AGENCY_NAV: LensNav[] = [{ group: 'Agency', items: [{ label: 'Clients', href: '/lens/agency', icon: 'folder' }, { label: 'Ad credits', href: '/lens/agency/credits', icon: 'coins' }] }];

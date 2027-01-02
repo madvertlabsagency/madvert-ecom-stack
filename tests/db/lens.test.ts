@@ -176,4 +176,49 @@ describe('Madvert Analytics', () => {
     await asSystem((tx) => refresh.removeSource(tx, x));
     expect(await asSystem((tx) => tx`select 1 from core.integration_secrets where brand_id = ${T.brandId}`)).toHaveLength(0);
   });
+
+  it('agency view: a client company with its own login sees itself and nothing else', async () => {
+    const mine = { brandId: A.brandId, userId: A.userId, today: '2026-12-31' }, add = (o: object = {}) => asSystem((tx) => team.createClient(tx, mine, { name: 'Gracy Look', website: 'gracylook.pk', person: 'Owner', email: 'Owner@Gracy.pk', password: 'first password 1', currency: 'PKR', timezone: 'Asia/Karachi', monthlyCredits: '5', ...o }));
+    await expect(add({ password: 'short' })).rejects.toThrow();
+    await expect(add({ website: 'not a site' })).rejects.toThrow();
+    expect(await asSystem((tx) => tx`select 1 from core.brands where name = 'Gracy Look'`)).toHaveLength(0);
+    const g = await add(), other = await add({ name: 'Other Client', email: 'boss@other.pk' });
+    const uid = async (e: string) => (await asSystem((tx) => tx`select id from auth.users where email = ${e}`))[0]!.id as string, id = await uid('owner@gracy.pk'), boss = await uid('boss@other.pk');
+    for (const cap of ['read', 'operate', 'approve', 'configure', 'finance', 'people'] as const) { expect(await lensAction(id, g.id, cap, async () => 1)).toBe(1); for (const b of [A.brandId, other.id]) await expect(lensAction(id, b, cap, async () => 1)).rejects.toThrow(/permission/); }
+    await expect(lensAction(id, g.id, 'admin', async () => 1)).rejects.toThrow(/permission/);
+    expect((await asUser(id, (tx) => tx`select id, name from lens.my_projects()`)).map((r) => r.name)).toEqual(['Gracy Look']);
+    // Row level security answers the same, whatever a page forgets to filter.
+    for (const t of ['competitors', 'competitor_ads', 'sightings', 'own_ads', 'boards', 'board_items', 'saved_views', 'runs', 'settings', 'refreshes', 'outreach', 'members']) expect((await asUser(id, (tx) => tx.unsafe(`select brand_id from lens.${t}`))).filter((r) => r.brand_id !== g.id), t).toEqual([]);
+    expect(await asUser(id, (tx) => tx`select id from core.brands`)).toHaveLength(0);
+    // The client runs its own team, but cannot make or change an owner, or reach another company.
+    const own = { brandId: g.id, userId: id, today: '2026-12-31' }, inv = { email: 'x@gracy.pk', level: 'creator' as const, seeMoney: false, brandIds: [g.id] };
+    expect(await asSystem((tx) => team.createInvite(tx, own, [g.id], inv, false))).toBeTruthy();
+    await expect(asSystem((tx) => team.createInvite(tx, own, [g.id], { ...inv, level: 'owner' }, false))).rejects.toThrow(/agency/);
+    await expect(asSystem((tx) => team.createInvite(tx, own, [g.id], { ...inv, brandIds: [other.id] }, false))).rejects.toThrow(/manage/);
+    await expect(asSystem((tx) => team.removeMember(tx, own, id, false))).rejects.toThrow(/agency/);
+    // New password: only for an account that serves this agency's companies alone.
+    await asSystem((tx) => team.resetPassword(tx, own, id, 'second password 2', [g.id, other.id, A.brandId]));
+    expect((await asSystem((tx) => tx`select encrypted_password = extensions.crypt('second password 2', encrypted_password) as ok from auth.users where id = ${id}`))[0]!.ok).toBe(true);
+    await expect(asSystem((tx) => team.resetPassword(tx, own, boss, 'second password 2', [g.id, other.id]))).rejects.toThrow(/elsewhere/);
+    await asSystem((tx) => tx`insert into lens.members (brand_id, user_id, level) values (${B.brandId}, ${id}, 'client')`);
+    await expect(asSystem((tx) => team.resetPassword(tx, own, id, 'third password 33', [g.id]))).rejects.toThrow(/elsewhere/);
+    // An address that exists keeps its password.
+    expect(await add({ name: 'Third', email: 'boss@other.pk', password: 'another password' })).toMatchObject({ existing: true });
+    expect((await asSystem((tx) => tx`select encrypted_password = extensions.crypt('first password 1', encrypted_password) as ok from auth.users where id = ${boss}`))[0]!.ok).toBe(true);
+  });
+
+  it('keeps a company inside its credit limit and picks up a lost collection once', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()), T = await makeTenant('Lens L'), x = { ...T, today }, asked: number[] = [];
+    const source: AdSource = { name: 'Test', balance: async () => 1, findPage: async () => ({ page: null, credits: 1 }), transcript: async () => ({ text: null, credits: 0 }),
+      brandAds: async (p, _d, most = 40) => { asked.push(most); return { name: `Page ${p}`, complete: false, credits: most, ads: [{ id: `${p}1`, format: 'image', status: 'active', launchedOn: '2026-12-01', seenOn: today, rank: 1, text: `Ad of ${p}` }] }; } };
+    await asSystem(async (tx) => { await refresh.saveSource(tx, x, 'secret-key-1234567890', 100); await team.saveCredits(tx, x, { monthly: '5', perBrand: '3' }); for (const p of ['7770001', '7770002', '7770003']) await ingestCompetitor(tx, T.brandId, comp([], { competitor: { pageId: p, name: `Page ${p}` } })); });
+    const run = await asSystem((tx) => refresh.openRefresh(tx, x, null));
+    expect(await asSystem((tx) => refresh.lostRefresh(tx))).toBeNull();
+    await asSystem((tx) => tx`update lens.refreshes set beat_at = now() - interval '11 minutes' where id = ${run}`);
+    expect(await asSystem((tx) => refresh.lostRefresh(tx))).toBe(run); expect(await asSystem((tx) => refresh.lostRefresh(tx))).toBeNull();
+    expect(await refresh.stepRefresh(run, { budgetMs: 20_000, source, media: async () => 'done', seconds: async () => null })).toBe('done');
+    expect(asked).toEqual([3, 2]);
+    expect(await asSystem((tx) => refresh.lastRefresh(tx, T.brandId))).toMatchObject({ status: 'done', credits: 5, left: 0, notes: expect.arrayContaining([expect.stringContaining('used up')]) });
+    await expect(asSystem((tx) => refresh.openRefresh(tx, x, null))).rejects.toThrow(/used up/);
+  });
 });

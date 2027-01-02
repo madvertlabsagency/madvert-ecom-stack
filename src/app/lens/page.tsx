@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react';
+import { redirect } from 'next/navigation';
 import { requireLens, read } from '@/modules/lens/context';
 import { angleMap, competitorAds, competitors, filterAds, groupOwn, movement, ownAds } from '@/modules/lens/queries';
 import { addTotals, emptyTotals, nice, ratios } from '@/modules/lens/rules';
@@ -10,6 +11,7 @@ import { AdCard, Bars, Grid, Kpi, Nothing, OwnCard, Panel, short, Val } from '@/
 export const metadata = { title: 'Home' };
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams, st = await requireLens();
+  if (st.caps.people && !st.lens.setup_done && !(await read(st, (tx) => tx`select 1 from lens.competitors where brand_id = ${st.brand.id} limit 1`)).length) redirect('/lens/setup');
   const from = addDaysIso(st.today, -29);
   const { ads, brands, own } = await read(st, async (tx) => ({ ads: await competitorAds(tx, st.brand.id, st.lens.winner_days, undefined, { scope: 'competitor' }), brands: (await competitors(tx, st.brand.id)).filter((b) => b.kind === 'competitor'), own: await ownAds(tx, st.brand.id, from, st.today) }));
   const mv = movement(ads), winners = filterAds(ads, { tier: 'winner', sort: 'signal' });

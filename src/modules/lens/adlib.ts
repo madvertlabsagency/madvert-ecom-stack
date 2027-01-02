@@ -18,7 +18,7 @@ export interface AdSource {
   name: string;
   balance(): Promise<number>;
   findPage(name: string): Promise<{ page: { id: string; name: string } | null; credits: number }>;
-  brandAds(pageId: string, today: string): Promise<FoundBrand>;
+  brandAds(pageId: string, today: string, most?: number): Promise<FoundBrand>;
   /** null text: nobody speaks, or the service has none. */
   transcript(adId: string): Promise<{ text: string | null; credits: number }>;
 }
@@ -68,10 +68,10 @@ export function scrapeCreators(key: string, o: { fetch?: typeof fetch; base?: st
       // Two pages with the same name could be anybody, so a person has to decide.
       return { page: hits.length === 1 ? { id: String(hits[0].page_id), name: String(hits[0].name) } : null, credits: paid(b) };
     },
-    async brandAds(pageId, today) {
+    async brandAds(pageId, today, most = maxPages) {
       const ads = new Map<string, FoundAd>(), q = { pageId, status: 'ACTIVE', country: 'ALL', sort_by: 'total_impressions' };
       let cursor = '', credits = 0, complete = false, broken = 0, name: string | undefined, logoUrl: string | undefined;
-      for (let page = 0; page < maxPages; page++) {
+      for (let page = 0; page < Math.min(most, maxPages); page++) {
         const b = await call('/v1/facebook/adLibrary/company/ads', cursor ? { ...q, cursor } : q, !!cursor), rows = Array.isArray(b.results) ? b.results : [];
         credits += paid(b);
         for (const x of rows) { const t = toAd(x, today, ads.size + 1); if (!t) { broken++; continue; } name ??= t.page ?? undefined; logoUrl ??= t.logo ?? undefined; if (!ads.has(t.ad.id)) ads.set(t.ad.id, t.ad); }

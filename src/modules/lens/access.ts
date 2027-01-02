@@ -3,9 +3,9 @@ import type postgres from 'postgres';
 import { db } from '@/core/db';
 import type { Cap as GrowthCap, Ctx } from '@/modules/growth/access';
 
-/** 'admin' (team and projects) is only ever true for a core owner or admin of the project. */
-export type Cap = GrowthCap | 'admin';
-export const CAPS: Cap[] = ['read', 'operate', 'approve', 'configure', 'finance', 'admin'];
+/** 'admin' (agency view: companies, credits, keys) is only ever true for a core owner or admin. 'people' is the team of one company. */
+export type Cap = GrowthCap | 'admin' | 'people';
+export const CAPS: Cap[] = ['read', 'operate', 'approve', 'configure', 'finance', 'admin', 'people'];
 export type { Ctx };
 
 /** Like growthAction, with lens.can(): core roles plus the people added to this project only (lens.members). */

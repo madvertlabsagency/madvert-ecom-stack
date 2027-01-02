@@ -124,5 +124,6 @@ Read docs/lens/LENS.md first.
 53. **Growth owns ad results.** Lens reads them; collector rows go through `importAdRows`, which never replaces rows from the Meta API.
 54. Lens is our own product: do not copy another tool's name, artwork, wording or screens.
 55. **Access**: pages use `requireLens()`, writes `lensAction(userId, brandId, cap, fn)`. `lens.members` are people of single projects with no core role; never give them one to fix a permission.
+    Clients (`owner` level) must never see another company or the agency view: agency pages and actions need `admin`, a company's team needs `people`.
 56. **Creators**: each figure keeps its source page and date. Never show or estimate earnings, fees or partnership spend; a rate is only what our team was quoted.
 57. Leave out anything that has no working source. No "coming soon", no dead button.
