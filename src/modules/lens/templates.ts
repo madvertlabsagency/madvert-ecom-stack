@@ -1,0 +1,24 @@
+/** Board templates: a lesson, filled with real collected ads that show it. A template without examples is not offered. */
+import { filterAds, type CompAd } from './queries';
+import { nice, STYLES } from './rules';
+import { topAds } from './trends';
+import type { Sp } from './metrics';
+
+export interface BoardTemplate { key: string; name: string; teach: string; use: string; icon: string; pick: Sp; why: (a: CompAd) => string }
+const ran = (a: CompAd) => `Ran ${a.days} days`;
+export const TEMPLATES: BoardTemplate[] = [
+  { key: 'problem-aware', name: 'Problem aware', icon: 'brain', pick: { awareness: 'problem_aware' }, teach: 'People feel the problem but do not know the way out. These ads name the moment first and the product late.', use: 'Write down the exact moment each ad describes. Then write the same kind of moment from your own customers’ day.', why: (a) => `${ran(a)}. Opens on ${nice(a.angle).toLowerCase()} before it sells.` },
+  { key: 'unaware', name: 'Unaware: curiosity first', icon: 'eye', pick: { awareness: 'unaware' }, teach: 'These people are not looking for you. A fact, a story or a myth earns the first seconds.', use: 'Ask of every ad: would I keep watching if I did not need this product?', why: (a) => `${ran(a)}. Starts with curiosity, not with the product.` },
+  { key: 'solution-aware', name: 'Solution aware', icon: 'route', pick: { awareness: 'solution_aware' }, teach: 'They know this kind of product exists. The ad shows why this way is easier.', use: 'List the one difference each ad repeats. If you cannot find it, the viewer cannot either.', why: (a) => `${ran(a)}. Explains its way of doing it.` },
+  { key: 'trust', name: 'Trust and proof', icon: 'shield', pick: { awareness: 'product_aware' }, teach: 'The viewer knows the product and doubts it. Labels, tests, origin and reviews answer the doubt.', use: 'Write the doubt next to each ad. Use only proof that you hold yourself.', why: (a) => `${ran(a)}. Answers doubt with ${nice(a.angle).toLowerCase()}.` },
+  { key: 'offers', name: 'Offers that close', icon: 'tag', pick: { awareness: 'most_aware' }, teach: 'For people who are ready. Price, bundle, delivery and one clear step.', use: 'Note how the offer is shown in the first line, then check that your store shows the same price.', why: (a) => `${ran(a)}. Offer: ${a.offer === 'none' ? 'deadline or price in the opening' : nice(a.offer).toLowerCase()}.` },
+  { key: 'question-hooks', name: 'Question hooks', icon: 'help', pick: { hook: 'question' }, teach: 'A good question is one the right person cannot ignore.', use: 'Turn five real customer messages into five questions. Film the two that sting.', why: (a) => `${ran(a)}. Opens with a question.` },
+  { key: 'creator-ads', name: 'Creator and partner ads', icon: 'users', pick: { creator: 'any' }, teach: 'Ads that ran together with a creator’s own page. The person carries the trust.', use: 'Look at where the creator first touches the product, and how late the brand name comes.', why: (a) => `${ran(a)}. With ${a.creator}.` },
+  { key: 'short-video', name: 'Short videos under 20 seconds', icon: 'zap', pick: { style: 'short_video' }, teach: 'One idea, no introduction. Useful when you have little footage.', use: 'Count the cuts. Write what each second does.', why: (a) => `${ran(a)}. ${Math.round(a.duration_s ?? 0)} seconds long.` },
+  { key: 'long-video', name: 'Long videos that lasted', icon: 'film', pick: { style: 'long_video', days: '14' }, teach: 'Long ads survive only when every scene earns the next one.', use: 'Read the transcript and mark where a new question opens.', why: (a) => `${ran(a)}. ${Math.round((a.duration_s ?? 0) / 60 * 10) / 10} minutes long.` },
+  { key: 'static', name: 'Single images that lasted', icon: 'image', pick: { format: 'image', days: '14' }, teach: 'One picture, one line, one idea. Quick to make and quick to test.', use: 'Cover the logo. If the idea is still clear, the layout works.', why: (a) => `${ran(a)}. ${nice(a.hook)} headline.` },
+  { key: 'easy', name: 'Easy to take, no mess', icon: 'spark', pick: { angle: 'easy_to_take' }, teach: 'Demonstration ads: taste, stickiness, time. Showing beats telling.', use: 'List the annoying step each ad removes, then film yours in one take.', why: (a) => `${ran(a)}. Shows how simple the use is.` },
+  { key: 'women', name: 'Made for women', icon: 'heart', pick: { angle: 'women' }, teach: 'How brands speak to women without lecturing them.', use: 'Mark every line a real customer would say aloud. Delete the rest.', why: (a) => `${ran(a)}. ${nice(a.hook)} hook.` },
+];
+export function templatePicks(ads: CompAd[], t: BoardTemplate, n = 12) { return topAds(filterAds(ads, t.pick), n, 4).map((ad) => ({ ad, why: t.why(ad) })); }
+export const styleLabel = (k: string) => STYLES[k as keyof typeof STYLES] ?? k;

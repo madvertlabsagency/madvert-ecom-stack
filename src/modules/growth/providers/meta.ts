@@ -4,7 +4,7 @@
  *   params: level (campaign | ad), time_range {"since","until"}, time_increment=1, fields, limit; paging via paging.cursors.after
  *   fields used: account_currency, campaign_id, campaign_name, adset_id, adset_name, ad_id, ad_name, spend, impressions, reach,
  *                clicks, inline_link_clicks, actions, action_values, video_play_actions, video_p25_watched_actions,
- *                video_p100_watched_actions, date_start, date_stop
+ *                video_p50/p75/p100_watched_actions, video_thruplay_watched_actions, date_start, date_stop (3-second views: action type video_view)
  *   account check: GET /{version}/act_{id}?fields=name,currency,timezone_name,account_status
  *   rate limiting: error code 613 / 17 / 80004 => back off and retry later (never hammer).
  * Docs: https://developers.facebook.com/docs/marketing-api/insights and
@@ -36,7 +36,7 @@ export function normalizeActId(v: string) {
   return `act_${d}`;
 }
 
-async function call(d: MetaDeps, token: string, path: string, params: Record<string, string>) {
+export async function call(d: MetaDeps, token: string, path: string, params: Record<string, string>) {
   const url = new URL(`${d.base}/${d.version}/${path}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   // The token travels in the Authorization header, so it never appears in a URL that could be logged.
@@ -61,8 +61,9 @@ export interface MetaInsightRow {
   spend?: string; impressions?: string; reach?: string; clicks?: string; inline_link_clicks?: string; date_start: string; date_stop?: string;
   actions?: { action_type: string; value: string }[]; action_values?: { action_type: string; value: string }[];
   video_play_actions?: { action_type: string; value: string }[]; video_p25_watched_actions?: { action_type: string; value: string }[]; video_p100_watched_actions?: { action_type: string; value: string }[];
+  video_p50_watched_actions?: { action_type: string; value: string }[]; video_p75_watched_actions?: { action_type: string; value: string }[]; video_thruplay_watched_actions?: { action_type: string; value: string }[];
 }
-const FIELDS = 'account_currency,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,reach,clicks,inline_link_clicks,actions,action_values,video_play_actions,video_p25_watched_actions,video_p100_watched_actions,date_start,date_stop';
+const FIELDS = 'account_currency,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,reach,clicks,inline_link_clicks,actions,action_values,video_play_actions,video_thruplay_watched_actions,video_p25_watched_actions,video_p50_watched_actions,video_p75_watched_actions,video_p100_watched_actions,date_start,date_stop';
 
 /**
  * Meta reports the same purchase under several action types (omni_purchase includes website + app + offline; purchase and
@@ -74,6 +75,8 @@ const pick = (list: { action_type: string; value: string }[] | undefined, types:
   return null;
 };
 const int = (v: string | undefined | null) => (v === undefined || v === null || v === '' ? 0 : Math.round(Number(v)));
+
+const optInt = (v: string | null) => (v === null ? null : int(v));
 
 /** Converts one Insights row into our normalized shape. Money is parsed from the decimal string, never via float. */
 export function normalizeInsight(r: MetaInsightRow, currency: string) {
@@ -90,6 +93,8 @@ export function normalizeInsight(r: MetaInsightRow, currency: string) {
     purchases: p === null ? 0 : Number(p), purchaseValueMinor: pv ? parseMoney(roundDecimal(pv, cur), cur) : 0,
     videoPlays: pick(r.video_play_actions, ['video_view']) === null ? null : int(pick(r.video_play_actions, ['video_view'])),
     videoP25: pick(r.video_p25_watched_actions, ['video_view']) === null ? null : int(pick(r.video_p25_watched_actions, ['video_view'])),
+    video3s: optInt(pick(r.actions, ['video_view'])), thruplays: optInt(pick(r.video_thruplay_watched_actions, ['video_view'])),
+    videoP50: optInt(pick(r.video_p50_watched_actions, ['video_view'])), videoP75: optInt(pick(r.video_p75_watched_actions, ['video_view'])),
     videoP100: pick(r.video_p100_watched_actions, ['video_view']) === null ? null : int(pick(r.video_p100_watched_actions, ['video_view'])),
   };
 }
@@ -145,7 +150,7 @@ export async function saveMetaAccount(tx: Tx, ctx: { brandId: string; userId: st
   return a!.id as string;
 }
 
-async function tokenFor(tx: Tx, accountId: string) {
+export async function tokenFor(tx: Tx, accountId: string) {
   const [x] = await tx`select s.ciphertext from growth.ad_accounts a join core.integration_secrets s on s.owner_kind = 'connection' and s.owner_id = a.connection_id and s.name = 'access_token' where a.id = ${accountId}`;
   if (!x) throw new Error('No access token stored for this account.');
   return decrypt(x.ciphertext as string);
@@ -198,13 +203,13 @@ export async function syncMetaAccount(tx: Tx, accountId: string, d: MetaDeps, o:
     const upsert = async (level: 'campaign' | 'ad', entity: string, campaignId: string, x: ReturnType<typeof normalizeInsight>) => {
       const conv = (m: number) => Math.round(m * Number(fx));
       await tx`insert into growth.insights_daily (brand_id, level, entity_id, campaign_id, day, source, currency, spend_minor, fx_rate, spend_brand_minor, impressions, reach, clicks, link_clicks,
-          landing_page_views, add_to_cart, initiate_checkout, purchases, purchase_value_minor, purchase_value_brand_minor, video_plays, video_p25, video_p100, synced_at)
+          landing_page_views, add_to_cart, initiate_checkout, purchases, purchase_value_minor, purchase_value_brand_minor, video_plays, video_3s, thruplays, video_p25, video_p50, video_p75, video_p100, synced_at)
         values (${a.brand_id}, ${level}, ${entity}, ${campaignId}, ${x.day}, 'api', ${x.currency}, ${x.spendMinor}, ${fx}, ${conv(x.spendMinor)}, ${x.impressions}, ${x.reach}, ${x.clicks}, ${x.linkClicks},
-          ${x.landingPageViews}, ${x.addToCart}, ${x.initiateCheckout}, ${x.purchases}, ${x.purchaseValueMinor}, ${conv(x.purchaseValueMinor)}, ${x.videoPlays}, ${x.videoP25}, ${x.videoP100}, now())
-        on conflict (level, entity_id, day) do update set spend_minor = excluded.spend_minor, fx_rate = excluded.fx_rate, spend_brand_minor = excluded.spend_brand_minor, impressions = excluded.impressions,
+          ${x.landingPageViews}, ${x.addToCart}, ${x.initiateCheckout}, ${x.purchases}, ${x.purchaseValueMinor}, ${conv(x.purchaseValueMinor)}, ${x.videoPlays}, ${x.video3s}, ${x.thruplays}, ${x.videoP25}, ${x.videoP50}, ${x.videoP75}, ${x.videoP100}, now())
+        on conflict (level, entity_id, day) do update set source = 'api', currency = excluded.currency, spend_minor = excluded.spend_minor, fx_rate = excluded.fx_rate, spend_brand_minor = excluded.spend_brand_minor, impressions = excluded.impressions,
           reach = excluded.reach, clicks = excluded.clicks, link_clicks = excluded.link_clicks, landing_page_views = excluded.landing_page_views, add_to_cart = excluded.add_to_cart,
           initiate_checkout = excluded.initiate_checkout, purchases = excluded.purchases, purchase_value_minor = excluded.purchase_value_minor, purchase_value_brand_minor = excluded.purchase_value_brand_minor,
-          video_plays = excluded.video_plays, video_p25 = excluded.video_p25, video_p100 = excluded.video_p100, synced_at = now()`;
+          video_plays = excluded.video_plays, video_3s = excluded.video_3s, thruplays = excluded.thruplays, video_p25 = excluded.video_p25, video_p50 = excluded.video_p50, video_p75 = excluded.video_p75, video_p100 = excluded.video_p100, synced_at = now()`;
       n++;
     };
     for (const r of camp.rows) {

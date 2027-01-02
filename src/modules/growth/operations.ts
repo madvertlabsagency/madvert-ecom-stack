@@ -45,6 +45,11 @@ export async function updateSettings(tx: Tx, ctx: Ctx, input: z.input<typeof Set
     ai_enabled = ${d.aiEnabled}, ai_monthly_budget_cents = ${d.aiBudgetCents}, ai_model = ${d.aiModel} where brand_id = ${ctx.brandId}`;
   await log(tx, ctx, 'settings.updated', 'settings', ctx.brandId, d as never);
 }
+/** Only the figures that judge an ad. Amounts are minor units of the brand currency. */
+export async function setTargets(tx: Tx, ctx: Ctx, d: { targetCpaMinor: number | null; targetRoasBp: number | null; minSpendMinor: number }) {
+  await tx`update growth.settings set target_cpa_minor = ${d.targetCpaMinor}, target_roas_bp = ${d.targetRoasBp}, min_spend_minor = ${d.minSpendMinor} where brand_id = ${ctx.brandId}`;
+  await log(tx, ctx, 'targets.updated', 'settings', ctx.brandId, d);
+}
 export async function setEmergencyStop(tx: Tx, ctx: Ctx, on: boolean) {
   await tx`update growth.settings set emergency_stop = ${on}, live_writes_enabled = case when ${on} then false else live_writes_enabled end where brand_id = ${ctx.brandId}`;
   if (on) await tx`update growth.ad_accounts set writes_disabled = true where brand_id = ${ctx.brandId}`;
@@ -142,6 +147,17 @@ export async function createBrief(tx: Tx, ctx: Ctx, input: z.input<typeof BriefS
       ${tx.json(body as never)}, ${d.source}, ${ctx.userId}) returning id`;
   await log(tx, ctx, 'brief.created', 'brief', b!.id, { code, source: d.source });
   return b!.id as string;
+}
+
+/** Full edit of a brief, used by Madvert Analytics. `plan` holds the creative framework fields without a column here. */
+export async function saveBriefPlan(tx: Tx, ctx: Ctx, id: string, input: z.input<typeof BriefSchema> & { plan: object }) {
+  const { plan, ...rest } = input, d = BriefSchema.parse(rest);
+  noPii(d.title, d.script, d.persona, ...d.hooks, ...d.copy, JSON.stringify({ ...plan, links: undefined, due: undefined, inspiration: undefined }));
+  const body = { script: d.script, shot_list: d.shotList, creator_requirements: d.creatorRequirements, references: d.references, copy: d.copy, plan };
+  const [b] = await tx`update growth.briefs set title = ${d.title}, language = ${d.language}, persona = ${d.persona}, awareness_stage = ${d.awarenessStage}, angle = ${d.angle}, hooks = ${d.hooks}, format = ${d.format}, offer = ${d.offer}, cta = ${d.cta}, objective = ${d.objective},
+      body = ${tx.json(body as never)}, approved_by = null, approved_at = null, status = case when status = 'in_production' then status else 'draft' end where id = ${id} and brand_id = ${ctx.brandId} returning code`;
+  if (!b) throw new Error('Brief not found');
+  await log(tx, ctx, 'brief.saved', 'brief', id, { code: b.code });
 }
 
 /** Deterministic brief from what the brand already knows: winning hooks/angles, objections and FAQs (no AI needed). */

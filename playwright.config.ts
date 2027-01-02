@@ -19,6 +19,7 @@ const env = {
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'e2e-anon-key',
   MT_BOOTSTRAP_ADMIN_EMAILS: 'owner@e2e.local',
   MT_APP_URL: APP,
+  ADLIB_API_BASE_OVERRIDE: `${HARNESS}/adlib`,
   THEME_DIR: process.env.THEME_DIR ?? '../earthlyelementalstheme',
   E2E_APP_URL: APP,
   E2E_SHOP: 'ee-e2e.myshopify.com',

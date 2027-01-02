@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { Liquid } from 'liquidjs';
+import postgres from 'postgres';
 
 const PORT = Number(process.env.HARNESS_PORT ?? 3200);
 const APP = process.env.E2E_APP_URL ?? 'http://127.0.0.1:3100';
@@ -20,6 +21,9 @@ const SHOP = process.env.E2E_SHOP ?? 'ee-e2e.myshopify.com';
 export const E2E_USER = { id: '00000000-0000-4000-8000-00000000e2e0', email: 'owner@e2e.local' };
 const ACCESS_TOKEN = process.env.E2E_ACCESS_TOKEN ?? 'e2e-access-token';
 
+// People created by the app itself sign in against the same test database, as GoTrue would.
+const sql = postgres(process.env.DATABASE_URL ?? 'postgres://postgres@127.0.0.1:54329/madvert', { max: 2 }), signedIn = new Map();
+const asUser = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
 const stripHeader = (s) => s.slice(s.indexOf('{', s.indexOf('*/') > -1 ? s.indexOf('*/') : 0));
 const locale = JSON.parse(stripHeader(fs.readFileSync(path.join(THEME, 'locales/en.default.json'), 'utf8')));
 const lookup = (key) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), locale);
@@ -101,6 +105,21 @@ const leanOrderFor = (q) => (/1043/.test(q) ? [INSTA_ORDER()] : /1042/.test(q) ?
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const b = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+      const [u] = await sql`update auth.users set last_sign_in_at = now() where lower(email) = lower(${b.email ?? ''}) and encrypted_password = extensions.crypt(${b.password ?? ''}, encrypted_password) returning id, email`;
+      res.writeHead(u ? 200 : 400, { 'Content-Type': 'application/json' });
+      if (!u) return res.end(JSON.stringify({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }));
+      const token = crypto.randomUUID(); signedIn.set(token, asUser(u));
+      return res.end(JSON.stringify({ access_token: token, token_type: 'bearer', expires_in: 86400, expires_at: Math.floor(Date.now() / 1000) + 86400, refresh_token: crypto.randomUUID(), user: asUser(u) }));
+    }
+    if (url.pathname === '/auth/v1/user' && signedIn.has((req.headers.authorization ?? '').slice(7))) {
+      const me = signedIn.get(req.headers.authorization.slice(7));
+      if (req.method === 'PUT') { const chunks = []; for await (const c of req) chunks.push(c); await sql`update auth.users set encrypted_password = extensions.crypt(${JSON.parse(Buffer.concat(chunks).toString()).password}, extensions.gen_salt('bf', 4)) where id = ${me.id}`; }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(me));
+    }
     if (url.pathname === '/auth/v1/user') {
       const ok = req.headers.authorization === `Bearer ${ACCESS_TOKEN}`;
       res.writeHead(ok ? 200 : 401, { 'Content-Type': 'application/json' });
@@ -125,6 +144,14 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify(ok ? { data: { shop: { name: 'Earthly Elementals (e2e)', myshopifyDomain: SHOP }, orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } : {}));
     }
     // InstaWorld Merchant API v2 stand-in (INSTA_API_BASE points here), shaped as its OpenAPI spec.
+    // Ad Library data service stand-in (ADLIB_API_BASE_OVERRIDE points here in e2e), in the shape of its published example.
+    if (url.pathname.startsWith('/adlib/')) {
+      const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+      if (req.headers['x-api-key'] !== 'e2e-ad-library-key-1') return send(401, { success: false });
+      if (url.pathname.endsWith('/credit-balance')) return send(200, { success: true, creditCount: 100 });
+      if (url.pathname.endsWith('/company/ads')) return send(200, { success: true, credits_charged: 1, cursor: null, results: [{ ad_archive_id: '7770001', is_active: true, start_date: Math.floor(Date.now() / 1000) - 50 * 86400, end_date: null, page_name: 'Rival Store', snapshot: { body: { text: 'New from the library' }, title: 'Fresh launch', cta_text: 'Shop now', link_url: 'https://rival.pk/products/new', display_format: 'IMAGE', images: [{ resized_image_url: 'https://scontent-x.xx.fbcdn.net/a.jpg' }], videos: [], cards: [] } }] });
+      return send(200, { success: true, searchResults: [], data: null });
+    }
     if (url.pathname.startsWith('/insta/v2/')) {
       const ok = req.headers.authorization === 'Bearer iw_e2e';
       const found = ok && url.pathname === '/insta/v2/shipments/LP777/events';

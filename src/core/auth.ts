@@ -41,9 +41,12 @@ const loadStaff = cache(async (chosen: string | undefined): Promise<Staff | null
   return { userId: user.id, email: user.email, isPlatformAdmin: Boolean(profile.is_platform_admin), brands: [...brands], brand };
 });
 
+const onlyAnalytics = cache(async (userId: string) => (await asSystem((tx) => tx`select 1 from lens.members where user_id = ${userId} limit 1`)).length > 0);
 export async function requireStaff(): Promise<Staff> {
   const s = await getStaff();
   if (!s) redirect('/login');
+  // People added to single projects of Madvert Analytics have no role in any other app.
+  if (!s.brands.length && !s.isPlatformAdmin && (await onlyAnalytics(s.userId))) redirect('/lens');
   return s;
 }
 
