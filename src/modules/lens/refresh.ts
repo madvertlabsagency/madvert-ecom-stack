@@ -61,6 +61,12 @@ export async function openRefresh(tx: Tx, c: Ctx, competitorId: string | null): 
 }
 export const endRefresh = (tx: Tx, id: string, status: 'done' | 'failed', note?: string) => tx`update lens.refreshes set status = ${status}, finished_at = now(), notes = notes || ${note ? [note] : []} where id = ${id} and status = 'running'`;
 
+/** A started collection that went silent. Claiming it refreshes its sign of life, so two callers never resume the same one. */
+export async function lostRefresh(tx: Tx): Promise<string | null> {
+  const [r] = await tx`update lens.refreshes set beat_at = now() where id = (select id from lens.refreshes where status = 'running' and beat_at < now() - ${SILENT}::interval and created_at > now() - interval '25 hours' order by created_at limit 1 for update skip locked) returning id`;
+  return (r?.id as string) ?? null;
+}
+
 const add = (id: string, n: { ads?: number; transcripts?: number; credits?: number; note?: string; done?: string }) => asSystem((tx) => tx`update lens.refreshes set ads = ads + ${n.ads ?? 0}, transcripts = transcripts + ${n.transcripts ?? 0}, credits = credits + ${n.credits ?? 0},
   notes = notes || ${n.note ? [n.note] : []}, todo = case when ${n.done ?? null}::uuid is null then todo else array_remove(todo, ${n.done ?? null}::uuid) end, beat_at = now() where id = ${id}`);
 

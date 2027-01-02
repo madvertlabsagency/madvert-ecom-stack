@@ -6,6 +6,7 @@
     { "path": "/api/cron/sweep", "schedule": "30 3 * * *" },
     { "path": "/api/cron/profit-sheets", "schedule": "45 3 * * *" },
     { "path": "/api/cron/growth", "schedule": "0 4 * * *" },
-    { "path": "/api/cron/research", "schedule": "15 4 * * *" }
+    { "path": "/api/cron/research", "schedule": "15 4 * * *" },
+    { "path": "/api/lens/refresh", "schedule": "20 4 * * *" }
   ]
 }
