@@ -6,6 +6,8 @@ import { growthAction } from '@/modules/growth/access';
 import { brandForKey, IngestSchema, ingestCompetitor, ingestOwn, ingestPublic, ingestTranscripts, PublicSchema } from '@/modules/lens/ingest';
 import { competitorAds, competitors, groupOwn, ownAds } from '@/modules/lens/queries';
 import { ownReport } from '@/modules/lens/own-report';
+import { SourceError, type AdSource } from '@/modules/lens/adlib';
+import * as refresh from '@/modules/lens/refresh';
 import * as op from '@/modules/lens/operations';
 import * as brief from '@/modules/lens/briefs';
 import * as team from '@/modules/lens/team';
@@ -143,5 +145,35 @@ describe('Madvert Analytics', () => {
     await expect(lensAction(id, A.brandId, 'read', async () => 1)).rejects.toThrow(/permission/);
     const p = await asSystem((tx) => team.createProject(tx, mine, { name: 'Lens A', currency: 'PKR', timezone: 'Asia/Karachi' }));
     expect(await lensAction(A.userId, p, 'admin', async () => 1)).toBe(1);
+  });
+
+  it('Get new ads: one run at a time, keeps kept files, and never stops an ad whose twin still runs', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date()), T = await makeTenant('Lens R'), x = { ...T, today };
+    const src = (o: Partial<AdSource> = {}): AdSource => ({ name: 'Test', balance: async () => 1, findPage: async (n) => ({ page: n === 'Named' ? { id: '8880002', name: n } : null, credits: 1 }), transcript: async () => ({ text: 'Salam. This is the script.', credits: 1 }),
+      brandAds: async (p) => ({ name: p === '8880001' ? 'Main' : 'Named', complete: true, credits: 2, ads: [{ id: `${p}1`, format: 'video', status: 'active', launchedOn: '2026-12-01', seenOn: today, rank: 1, text: 'Same message', mediaUrl: 'https://x.fbcdn.net/new.mp4' }] }), ...o });
+    const first = comp([ad('88800011', { format: 'video', text: 'Same message', headline: null }), ad('90001', { text: 'Same message', headline: null }), ad('90002', { text: 'Another message entirely', headline: null })], { asOf: '2026-12-20', competitor: { pageId: '8880001', name: 'Main' } });
+    await asSystem((tx) => ingestCompetitor(tx, T.brandId, first));
+    await asSystem(async (tx) => { for (const n of ['Named', 'Nobody']) await op.requestCompetitor(tx, x, { name: n, domain: '' }); });
+    await expect(asSystem((tx) => refresh.openRefresh(tx, x, null))).rejects.toThrow(/Settings/);
+    await asSystem((tx) => refresh.saveSource(tx, x, 'secret-key-1234567890', 100));
+    const [sec] = await asSystem((tx) => tx`select ciphertext from core.integration_secrets where brand_id = ${T.brandId} and name = 'api_key'`);
+    expect(sec!.ciphertext).not.toContain('secret-key');
+    await asSystem(async (tx) => { await tx`update lens.competitor_ads set media_url = 'https://ours/1', media_kept = true where brand_id = ${T.brandId} and external_id = '88800011'`; const [v] = await tx`select id from lens.competitor_ads where brand_id = ${T.brandId} and external_id = '88800011'`; await op.requestTranscript(tx, x, v!.id); });
+    const run = await asSystem((tx) => refresh.openRefresh(tx, x, null));
+    await expect(asSystem((tx) => refresh.openRefresh(tx, x, null))).rejects.toThrow(/already running/);
+    expect(await refresh.stepRefresh(run, { budgetMs: 20_000, source: src(), media: async () => 'done', seconds: async () => 12.5 })).toBe('done');
+    await asSystem(async (tx) => {
+      expect(await refresh.lastRefresh(tx, T.brandId)).toMatchObject({ status: 'done', total: 3, left: 0, ads: 2, transcripts: 1, credits: 7, notes: [expect.stringContaining('Nobody')] });
+      const by = Object.fromEntries((await tx`select external_id, status, paused_on::text, media_url, duration_s::float8, transcript from lens.competitor_ads where brand_id = ${T.brandId}`).map((a) => [a.external_id, a]));
+      expect(by['88800011']).toMatchObject({ status: 'active', media_url: 'https://ours/1', duration_s: 12.5, transcript: [{ s: 0, e: 0, t: 'Salam.' }, { s: 0, e: 0, t: 'This is the script.' }] });
+      expect(by['90001']).toMatchObject({ status: 'active' });
+      expect(by['90002']).toMatchObject({ status: 'inactive', paused_on: '2026-12-20' });
+      expect(by['88800021']).toMatchObject({ status: 'active' });
+    });
+    const again = await asSystem((tx) => refresh.openRefresh(tx, x, null));
+    expect(await refresh.stepRefresh(again, { budgetMs: 20_000, source: src({ brandAds: async () => { throw new SourceError('The credits of the ad service are used up.', 'credits'); } }) })).toBe('failed');
+    expect(await asSystem((tx) => refresh.lastRefresh(tx, T.brandId))).toMatchObject({ status: 'failed', notes: expect.arrayContaining(['The credits of the ad service are used up.']) });
+    await asSystem((tx) => refresh.removeSource(tx, x));
+    expect(await asSystem((tx) => tx`select 1 from core.integration_secrets where brand_id = ${T.brandId}`)).toHaveLength(0);
   });
 });

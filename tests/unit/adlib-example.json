@@ -1,0 +1,70 @@
+{
+ "ad_archive_id": "1212560900568826",
+ "end_date": 1750230000,
+ "is_aaa_eligible": false,
+ "is_active": true,
+ "page_id": "15087023444",
+ "page_name": "Nike",
+ "political_countries": [],
+ "reach_estimate": null,
+ "snapshot": {
+  "body": {
+   "text": "Que el frío no te detenga. Explora la colección de invierno con estilo y actitud Nike. 🧥"
+  },
+  "branded_content": null,
+  "brazil_tax_id": null,
+  "byline": null,
+  "caption": "fb.com",
+  "cards": [],
+  "cta_text": "Learn more",
+  "cta_type": "LEARN_MORE",
+  "country_iso_code": null,
+  "current_page_name": "Nike",
+  "disclaimer_label": null,
+  "display_format": "VIDEO",
+  "event": null,
+  "images": [],
+  "is_reshared": false,
+  "link_description": null,
+  "link_url": "https://fb.com/canvas_doc/569658969305127",
+  "page_categories": [
+   "Ropa deportiva"
+  ],
+  "page_entity_type": "PERSON_PROFILE",
+  "page_id": "15087023444",
+  "page_is_deleted": false,
+  "page_is_profile_page": false,
+  "page_like_count": 37497718,
+  "page_name": "Nike",
+  "page_profile_picture_url": "https://scontent.xx.fbcdn.net/logo.jpg",
+  "page_profile_uri": "https://facebook.com/nike",
+  "root_reshared_post": null,
+  "title": "Look de invierno activado",
+  "videos": [
+   {
+    "video_hd_url": "https://video.xx.fbcdn.net/video_hd_url",
+    "video_preview_image_url": "https://video.xx.fbcdn.net/video_preview_image_url",
+    "video_sd_url": "https://video.xx.fbcdn.net/video_sd_url",
+    "watermarked_video_hd_url": "",
+    "watermarked_video_sd_url": ""
+   }
+  ],
+  "additional_info": null,
+  "ec_certificates": [],
+  "extra_images": [],
+  "extra_links": [
+   "https://www.nike.com.pe/productos/ropa/casacas-y-chalecos_conjunto_pantalones_poleras?utm_source=facebook&utm_medium=paid&utm_campaign=junio_invierno_transacciones&utm_content=intereses2_invierno_collection2"
+  ],
+  "extra_texts": [],
+  "extra_videos": []
+ },
+ "total_active_time": null,
+ "spend": null,
+ "start_date": 1750143600,
+ "publisher_platform": [
+  "FACEBOOK"
+ ],
+ "url": "https://www.facebook.com/ads/library?id=1212560900568826",
+ "start_date_string": "2025-06-17T07:00:00.000Z",
+ "end_date_string": "2025-06-18T07:00:00.000Z"
+}

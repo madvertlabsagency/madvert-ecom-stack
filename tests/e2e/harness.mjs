@@ -125,6 +125,14 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify(ok ? { data: { shop: { name: 'Earthly Elementals (e2e)', myshopifyDomain: SHOP }, orders: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } } } } : {}));
     }
     // InstaWorld Merchant API v2 stand-in (INSTA_API_BASE points here), shaped as its OpenAPI spec.
+    // Ad Library data service stand-in (ADLIB_API_BASE_OVERRIDE points here in e2e), in the shape of its published example.
+    if (url.pathname.startsWith('/adlib/')) {
+      const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+      if (req.headers['x-api-key'] !== 'e2e-ad-library-key-1') return send(401, { success: false });
+      if (url.pathname.endsWith('/credit-balance')) return send(200, { success: true, creditCount: 100 });
+      if (url.pathname.endsWith('/company/ads')) return send(200, { success: true, credits_charged: 1, cursor: null, results: [{ ad_archive_id: '7770001', is_active: true, start_date: Math.floor(Date.now() / 1000) - 50 * 86400, end_date: null, page_name: 'Rival Store', snapshot: { body: { text: 'New from the library' }, title: 'Fresh launch', cta_text: 'Shop now', link_url: 'https://rival.pk/products/new', display_format: 'IMAGE', images: [{ resized_image_url: 'https://scontent-x.xx.fbcdn.net/a.jpg' }], videos: [], cards: [] } }] });
+      return send(200, { success: true, searchResults: [], data: null });
+    }
     if (url.pathname.startsWith('/insta/v2/')) {
       const ok = req.headers.authorization === 'Bearer iw_e2e';
       const found = ok && url.pathname === '/insta/v2/shipments/LP777/events';

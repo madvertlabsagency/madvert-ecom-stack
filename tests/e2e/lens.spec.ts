@@ -67,6 +67,17 @@ test.describe.serial('Madvert Analytics', () => {
     await page.goto(`${ad}?tab=transcript`); await shot('ad-transcript', true); await page.goto(`${ad}?tab=copy`); await shot('ad-copy', true);
   });
 
+  test('collects new ads only after a working key is saved and somebody presses the button', async () => {
+    await page.goto(`${APP}/lens/competitors`); await expect(page.getByRole('button', { name: 'Get new ads' })).toHaveCount(0);
+    await page.goto(`${APP}/lens/settings`); await page.getByLabel('API key').fill('a-wrong-key-1234567890'); await page.getByRole('button', { name: 'Connect', exact: true }).click();
+    await page.waitForURL(/err=/); await expect(page.getByText('refused the key').first()).toBeVisible();
+    await page.getByLabel('API key').fill('e2e-ad-library-key-1'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await page.waitForURL(/ok=/);
+    expect(await page.content()).not.toContain('e2e-ad-library-key-1'); await shot('settings', true);
+    await page.goto(`${APP}/lens/competitors`); await page.getByRole('button', { name: 'Get new ads' }).click(); await page.waitForURL(/ok=/);
+    await expect(page.getByText(/running ads? checked, \d+ credits? used/)).toBeVisible({ timeout: 30_000 }); await shot('brands-refreshed', true);
+    await page.goto(`${APP}/lens/discover?q=library`); await expect(page.getByText('Fresh launch').first()).toBeVisible();
+  });
+
   test('turns an ad into our own brief and into production', async () => {
     await page.goto(`${APP}/lens/discover?tier=winner`); await page.locator('article a[href*="/lens/ads/"]').first().click(); await page.waitForURL(/\/lens\/ads\//);
     await page.getByRole('link', { name: 'Create same for us' }).first().click(); await page.waitForURL(/briefs\/new/); await shot('brief-new', true);

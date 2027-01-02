@@ -6,16 +6,18 @@ import { Flash } from '@/components/growth/ui';
 import { ConfirmButton } from '@/components/admin/client';
 import { Nothing, short, Tabs, Title } from '@/components/lens/ui';
 import { Media, Menu } from '@/components/lens/client';
+import { RefreshButton, RefreshNote, refreshState } from '@/components/lens/refresh';
 import { pauseCompetitorAction, setKindAction, unfollowAction } from '../actions';
 
 export const metadata = { title: 'Brands' };
 export default async function Brands({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = flat(await searchParams), st = await requireLens(), kind = sp.kind === 'inspiration' ? 'inspiration' : 'competitor';
-  const { list, ads } = await read(st, async (tx) => ({ list: await competitors(tx, st.brand.id), ads: await competitorAds(tx, st.brand.id, st.lens.winner_days) })), rows = list.filter((c) => c.kind === kind), opt = 'block w-full rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-canvas';
+  const { list, ads, fresh } = await read(st, async (tx) => ({ fresh: await refreshState(tx, st.brand.id), list: await competitors(tx, st.brand.id), ads: await competitorAds(tx, st.brand.id, st.lens.winner_days) })), rows = list.filter((c) => c.kind === kind), opt = 'block w-full rounded-lg px-3 py-2 text-left text-[13px] font-medium hover:bg-canvas';
   return (
     <>
-      <Title eyebrow="Competitors" title="Brands" actions={st.caps.operate && <a href="/lens/competitors/add" className="lens-pill lens-pill-on">Add brands</a>}>Open a brand to see its ads, repeated messages and test dates.</Title>
+      <Title eyebrow="Competitors" title="Brands" actions={st.caps.operate && <><RefreshButton s={fresh} can path="/lens/competitors" /><a href="/lens/competitors/add" className="lens-pill lens-pill-on">Add brands</a></>}>Open a brand to see its ads, repeated messages and test dates.</Title>
       <Flash sp={sp} />
+      <RefreshNote s={fresh} tz={st.brand.timezone} />
       <Tabs current={kind} items={[{ key: 'competitor', label: `Competitors ${list.filter((c) => c.kind === 'competitor').length}`, href: '/lens/competitors' }, { key: 'inspiration', label: `Inspiration ${list.filter((c) => c.kind === 'inspiration').length}`, href: link('/lens/competitors', {}, { kind: 'inspiration' }) }]} />
       {rows.length ? <div className="mb-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map((c) => { const mine = ads.filter((a) => a.competitor_id === c.id); return (
         <article key={c.id} className="lens-panel !overflow-visible"><div className="flex items-start gap-2"><a href={`/lens/competitors/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3"><Media img={c.logo_url} alt={c.name} className="size-12 shrink-0 rounded-2xl" /><span className="min-w-0"><span className="block truncate text-lg font-extrabold">{c.name}</span><span className="text-xs text-muted">{[c.industry, c.followers ? `${c.followers.toLocaleString('en-US')} followers` : c.domain].filter(Boolean).join(', ') || 'Details come with the first collection'}</span></span></a>

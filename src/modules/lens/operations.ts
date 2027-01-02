@@ -95,7 +95,7 @@ export async function unfollow(tx: Tx, c: Ctx, id: string) {
   await log(tx, c, 'brand.unfollowed', id, { name: r.name });
 }
 export async function requestTranscript(tx: Tx, c: Ctx, adId: string) {
-  const r = await tx`update lens.competitor_ads set transcript_state = 'requested', transcript_requested_at = now() where id = ${adId} and brand_id = ${c.brandId} and format = 'video' and transcript_state = 'none' and source_ref is not null returning id`;
+  const r = await tx`update lens.competitor_ads set transcript_state = 'requested', transcript_requested_at = now() where id = ${adId} and brand_id = ${c.brandId} and format = 'video' and transcript_state = 'none' returning id`;
   if (!r.length) throw new Error('This video cannot be transcribed, or it was already asked for.');
 }
 export async function tagOwn(tx: Tx, c: Ctx, adId: string, t: { persona: string; visual: string; theme: string }) {

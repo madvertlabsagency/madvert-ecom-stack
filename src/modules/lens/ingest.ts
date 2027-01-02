@@ -74,15 +74,15 @@ export async function ingestCompetitor(tx: Tx, brandId: string, d: z.output<type
       select ${brandId}, ${id}, x.external_id, x.format, x.status, x.launched_on, x.paused_on, x.last_seen_on, x.rank, x.headline, x.excerpt, x.cta, x.landing_url, x.media_url, x.thumb_url, x.body, x.source_ref, x.duration_s, x.creator, x.concept, x.hook, x.angle, x.offer, x.language, x.product
       from jsonb_to_recordset(${tx.json(rows as never)}) as x(external_id text, format text, status text, launched_on date, paused_on date, last_seen_on date, rank int, headline text, excerpt text, cta text, landing_url text, media_url text, thumb_url text, body text, source_ref text, duration_s numeric, creator text, concept text, hook text, angle text, offer text, language text, product text)
       on conflict (competitor_id, external_id) do update set format = excluded.format, status = excluded.status, paused_on = excluded.paused_on, last_seen_on = greatest(excluded.last_seen_on, lens.competitor_ads.launched_on), rank = excluded.rank,
-        headline = excluded.headline, excerpt = excluded.excerpt, cta = excluded.cta, landing_url = excluded.landing_url, media_url = coalesce(excluded.media_url, lens.competitor_ads.media_url), thumb_url = coalesce(excluded.thumb_url, lens.competitor_ads.thumb_url),
-        body = coalesce(excluded.body, lens.competitor_ads.body), source_ref = coalesce(excluded.source_ref, lens.competitor_ads.source_ref), duration_s = coalesce(excluded.duration_s, lens.competitor_ads.duration_s), creator = excluded.creator, concept = excluded.concept, hook = excluded.hook, angle = excluded.angle, offer = excluded.offer, language = excluded.language, product = excluded.product, updated_at = now()`;
+        headline = excluded.headline, excerpt = excluded.excerpt, cta = excluded.cta, landing_url = excluded.landing_url, media_url = case when lens.competitor_ads.media_kept then lens.competitor_ads.media_url else coalesce(excluded.media_url, lens.competitor_ads.media_url) end, thumb_url = case when lens.competitor_ads.media_kept then lens.competitor_ads.thumb_url else coalesce(excluded.thumb_url, lens.competitor_ads.thumb_url) end,
+        body = coalesce(excluded.body, lens.competitor_ads.body), source_ref = coalesce(excluded.source_ref, lens.competitor_ads.source_ref), duration_s = coalesce(excluded.duration_s, lens.competitor_ads.duration_s), creator = coalesce(excluded.creator, lens.competitor_ads.creator), concept = excluded.concept, hook = excluded.hook, angle = excluded.angle, offer = excluded.offer, language = excluded.language, product = excluded.product, updated_at = now()`;
     await tx`insert into lens.sightings (brand_id, ad_id, day, rank) select ${brandId}, id, ${d.asOf}, rank from lens.competitor_ads where competitor_id = ${id} and status = 'active' and external_id = any(${rows.map((r) => r.external_id)})
       on conflict (ad_id, day) do update set rank = excluded.rank`;
   }
   let stopped = 0;
   // An empty list is far more often a failed collection than an advertiser stopping everything, so it stops nothing.
   if (d.activeIds?.length) {
-    const r = await tx`update lens.competitor_ads set status = 'inactive', paused_on = greatest(${d.asOf}::date, launched_on), rank = null, updated_at = now()
+    const r = await tx`update lens.competitor_ads set status = 'inactive', paused_on = greatest(last_seen_on, launched_on), rank = null, updated_at = now()
       where competitor_id = ${id} and status = 'active' and not (external_id = any(${d.activeIds})) returning id`;
     stopped = r.length;
   }

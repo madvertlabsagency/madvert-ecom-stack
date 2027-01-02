@@ -6,6 +6,8 @@ import { flat, link, type Sp } from '@/modules/lens/metrics';
 import { Table, Td, Th } from '@/components/ui';
 import { compFilters } from '@/components/lens/comp-filters';
 import { Media } from '@/components/lens/client';
+import { RefreshButton, RefreshNote, refreshState } from '@/components/lens/refresh';
+import { Flash } from '@/components/growth/ui';
 import { AdCard, Bars, ChoiceMenu, FilterMenu, Grid, Kpi, mediaOf, Nothing, Panel, ReportActions, short, Tabs, TierBadge, Title, Toolbar } from '@/components/lens/ui';
 
 export const metadata = { title: 'Brand' };
@@ -13,12 +15,13 @@ const TABS = [['ads', 'Ads'], ['concepts', 'Messages'], ['timeline', 'Test timel
 export default async function Brand({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[]>> }) {
   const { id } = await params, sp = flat(await searchParams), st = await requireLens(), path = `/lens/competitors/${id}`, W = st.lens.winner_days;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { c, all } = await read(st, async (tx) => ({ c: (await competitors(tx, st.brand.id)).find((x) => x.id === id), all: await competitorAds(tx, st.brand.id, W, id, { q: sp.q }) }));
+  const { c, all, fresh } = await read(st, async (tx) => ({ fresh: await refreshState(tx, st.brand.id), c: (await competitors(tx, st.brand.id)).find((x) => x.id === id), all: await competitorAds(tx, st.brand.id, W, id, { q: sp.q }) }));
   if (!c) notFound();
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : 'ads', rows = filterAds(all, sp), mv = movement(all), first = all.map((a) => a.launched_on).sort()[0];
   return (
     <>
-      <Title eyebrow={c.kind === 'inspiration' ? 'Inspiration brand' : 'Competitor'} title={c.name} actions={<ReportActions path={path} sp={sp} />}>{all.length ? <>{all.length} ads collected, launched from {short(first!)}. {c.data_through && <>The source last checked this brand on {short(c.data_through)}.</>}</> : 'Its ads appear after the next collection.'}</Title>
+      <Title eyebrow={c.kind === 'inspiration' ? 'Inspiration brand' : 'Competitor'} title={c.name} actions={<><RefreshButton s={fresh} can={st.caps.operate && c.status !== 'paused'} path={path} id={id} /><ReportActions path={path} sp={sp} /></>}>{all.length ? <>{all.length} ads collected, launched from {short(first!)}. {c.data_through && <>The source last checked this brand on {short(c.data_through)}.</>}</> : 'Its ads appear after the next collection.'}</Title>
+      <Flash sp={sp} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5"><Kpi label="Running when last seen" value={mv.running.length} href={link(path, {}, { status: 'active' })} /><Kpi label="Launched, latest 7 days" value={mv.launched.length} href={link(path, {}, { sort: 'newest' })} /><Kpi label={`Ran ${W} days or longer`} value={all.filter((a) => a.days >= W).length} href={link(path, {}, { tier: 'winner' })} /><Kpi label="Median life in days" value={median(all.map((a) => a.days)) ?? '—'} /><Kpi label="Different messages" value={new Set(all.map((a) => a.concept)).size} href={link(path, {}, { tab: 'concepts' })} /></div>
       <Tabs current={tab} items={TABS.map(([key, label]) => ({ key, label, href: link(path, sp, { tab: key, page: undefined }) }))} />
       <Toolbar><FilterMenu path={path} sp={sp} filters={compFilters(all, false)} search="Words or product" />{tab === 'ads' || tab === 'timeline' ? <ChoiceMenu path={path} sp={sp} param="sort" label="Sort by" icon="sort" options={SORTS} current={sp.sort && sp.sort in SORTS ? sp.sort : 'signal'} /> : null}<span className="ml-auto self-center text-xs font-semibold text-muted">{rows.length} ads</span></Toolbar>

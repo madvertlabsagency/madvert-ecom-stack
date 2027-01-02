@@ -17,6 +17,9 @@ import * as brief from '@/modules/lens/briefs';
 import { syncOwnCreatives } from '@/modules/lens/meta-creatives';
 import * as op from '@/modules/lens/operations';
 import { competitorAds } from '@/modules/lens/queries';
+import { scrapeCreators, SourceError } from '@/modules/lens/adlib';
+import { startStep } from '@/modules/lens/refresh-start';
+import * as refresh from '@/modules/lens/refresh';
 import * as team from '@/modules/lens/team';
 import { templatePicks, TEMPLATES } from '@/modules/lens/templates';
 import { audit } from '@/core/audit';
@@ -31,7 +34,7 @@ async function run<T>(cap: Cap, path: string, ok: string, fn: (tx: Tx, c: Ctx) =
   revalidatePath('/lens', 'layout');
   redirect(err ? back(path, 'err', err) : back(to ? to(result as T) : path, 'ok', ok));
 }
-export async function requestCompetitorAction(f: FormData) { await run('operate', '/lens/competitors', 'Brand added. Its ads appear after the next collection.', (tx, c) => op.requestCompetitor(tx, c, { name: s(f, 'name'), domain: s(f, 'domain') })); }
+export async function requestCompetitorAction(f: FormData) { await run('operate', '/lens/competitors', 'Brand added. Its ads appear after the next "Get new ads".', (tx, c) => op.requestCompetitor(tx, c, { name: s(f, 'name'), domain: s(f, 'domain') })); }
 export async function pauseCompetitorAction(f: FormData) { const p = s(f, 'paused') === '1'; await run('operate', '/lens/competitors', p ? 'Collection paused. The ads stay.' : 'Collection resumed.', (tx, c) => op.pauseCompetitor(tx, c, s(f, 'id'), p)); }
 export async function createBoardAction(f: FormData) { await run('operate', '/lens/boards', 'Board created.', (tx, c) => op.createBoard(tx, c, { name: s(f, 'name'), description: s(f, 'description') || null }), (id) => `/lens/boards/${id}`); }
 export async function saveToBoardAction(f: FormData) { await run('operate', `/lens/ads/${s(f, 'adId')}`, 'Saved to the board.', (tx, c) => op.saveToBoard(tx, c, { adId: s(f, 'adId'), boardId: s(f, 'boardId') || null, newBoard: s(f, 'newBoard') || null, note: s(f, 'note') || null })); }
@@ -52,11 +55,31 @@ export async function createKeyAction(f: FormData) {
 }
 export async function revokeKeyAction(f: FormData) { await run('configure', '/lens/settings', 'Key revoked. It no longer works.', (tx, c) => op.revokeKey(tx, c, s(f, 'id'))); }
 
+// --- Get new ads
+export async function refreshAction(f: FormData) {
+  const st = await requireLens(), path = safe(s(f, 'path') || '/lens/competitors'), c = { brandId: st.brand.id, userId: st.userId, today: st.today };
+  let err: string | null = null, id: string | null = null;
+  try { id = await lensAction(st.userId, st.brand.id, 'operate', (tx) => refresh.openRefresh(tx, c, s(f, 'id') || null)); await startStep(id); }
+  catch (e) { if (id) { const run = id; await asSystem((tx) => refresh.endRefresh(tx, run, 'failed', 'It could not start.')); } err = id ? 'The collection could not start. Try again in a minute.' : friendly(e); }
+  revalidatePath('/lens', 'layout');
+  redirect(back(path, err ? 'err' : 'ok', err ?? 'Collecting new ads. You can keep working.'));
+}
+export async function saveSourceAction(f: FormData) {
+  const key = s(f, 'key'), st = await requireLens();
+  if (!st.caps.admin) redirect(back('/lens/settings', 'err', 'You do not have permission for this action.'));
+  if (!/^[\w.-]{16,200}$/.test(key)) redirect(back('/lens/settings', 'err', 'Paste the full key.'));
+  let credits = 0, err: string | null = null;
+  try { credits = await scrapeCreators(key).balance(); } catch (e) { err = e instanceof SourceError ? e.message : 'The ad service did not answer.'; }
+  if (err) redirect(back('/lens/settings', 'err', err));
+  await run('admin', '/lens/settings', `Connected, with ${credits.toLocaleString('en-US')} credits. Get new ads is on the Brands page now.`, (tx, c) => refresh.saveSource(tx, c, key, credits));
+}
+export async function removeSourceAction() { await run('admin', '/lens/settings', 'Disconnected, and its key deleted.', (tx, c) => refresh.removeSource(tx, c)); }
+
 // --- Brands, boards and ad details
-export async function followAction(f: FormData) { const k = s(f, 'kind') === 'inspiration' ? 'inspiration' : 'competitor'; await run('operate', safe(s(f, 'path') || '/lens/competitors'), 'Brands added. Ads we already hold are here now; the others come with the next collection.', (tx, c) => op.followBrands(tx, c, f.getAll('id').map(String), k), () => '/lens/competitors'); }
+export async function followAction(f: FormData) { const k = s(f, 'kind') === 'inspiration' ? 'inspiration' : 'competitor'; await run('operate', safe(s(f, 'path') || '/lens/competitors'), 'Brands added. Ads we already hold are here now; the others come with the next "Get new ads".', (tx, c) => op.followBrands(tx, c, f.getAll('id').map(String), k), () => '/lens/competitors'); }
 export async function setKindAction(f: FormData) { await run('operate', '/lens/competitors', 'Saved.', (tx, c) => op.setKind(tx, c, s(f, 'id'), s(f, 'kind') === 'inspiration' ? 'inspiration' : 'competitor')); }
 export async function unfollowAction(f: FormData) { await run('operate', '/lens/competitors', 'Brand and its collected ads removed.', (tx, c) => op.unfollow(tx, c, s(f, 'id'))); }
-export async function transcriptAction(f: FormData) { await run('operate', `/lens/ads/${s(f, 'adId')}?tab=transcript`, 'Transcript requested. It arrives with the next collection.', (tx, c) => op.requestTranscript(tx, c, s(f, 'adId'))); }
+export async function transcriptAction(f: FormData) { await run('operate', `/lens/ads/${s(f, 'adId')}?tab=transcript`, 'Transcript requested. It arrives with the next "Get new ads".', (tx, c) => op.requestTranscript(tx, c, s(f, 'adId'))); }
 export async function templateAction(f: FormData) {
   const st = await requireLens(), t = TEMPLATES.find((x) => x.key === s(f, 'key'));
   await run('operate', '/lens/boards', 'Board ready. Each example says why it is there.', async (tx, c) => { if (!t) throw new Error('Template not found.'); return op.boardFromTemplate(tx, c, { key: t.key, name: t.name, description: t.teach, picks: templatePicks(await competitorAds(tx, c.brandId, st.lens.winner_days), t).map((p) => ({ id: p.ad.id, why: p.why })) }); }, (id) => `/lens/boards/${id}`);

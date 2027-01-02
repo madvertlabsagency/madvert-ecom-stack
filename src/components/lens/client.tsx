@@ -49,11 +49,11 @@ export function CopyText({ value, label = 'Copy' }: { value: string; label?: str
 export function Transcript({ video, poster, lines }: { video: string | null; poster: string | null; lines: { s: number; e: number; t: string }[] }) {
   const ref = useRef<HTMLVideoElement>(null), [now, setNow] = useState(-1);
   const at = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const text = lines.map((l) => `${at(l.s)}  ${l.t}`).join('\n');
+  const timed = lines.some((l) => l.e > 0), text = lines.map((l) => `${at(l.s)}  ${l.t}`).join('\n');
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_1fr]">
     {video && <video ref={ref} controls playsInline preload="metadata" poster={poster ?? undefined} src={video} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} className="aspect-[4/5] w-full rounded-2xl bg-black object-contain" />}
-    <div className="min-w-0"><div className="mb-3 flex flex-wrap gap-2"><CopyText value={text} label="Copy with times" /><CopyText value={lines.map((l) => l.t).join(' ')} label="Copy text only" /></div>
-      <ol className="grid max-h-[32rem] gap-0.5 overflow-y-auto">{lines.map((l, i) => <li key={i}><button type="button" onClick={() => { const v = ref.current; if (v) { v.currentTime = l.s; void v.play().catch(() => {}); } }} className={cn('lens-line', now >= l.s && now < l.e && 'is-now')}><span className="lens-time">{at(l.s)}</span><span>{l.t}</span></button></li>)}</ol></div></div>;
+    <div className="min-w-0"><div className="mb-3 flex flex-wrap gap-2">{timed && <CopyText value={text} label="Copy with times" />}<CopyText value={lines.map((l) => l.t).join(' ')} label="Copy text only" /></div>
+      {!timed ? <p className="max-h-[32rem] overflow-y-auto text-sm leading-relaxed">{lines.map((l) => l.t).join(' ')}</p> : <ol className="grid max-h-[32rem] gap-0.5 overflow-y-auto">{lines.map((l, i) => <li key={i}><button type="button" onClick={() => { const v = ref.current; if (v) { v.currentTime = l.s; void v.play().catch(() => {}); } }} className={cn('lens-line', now >= l.s && now < l.e && 'is-now')}><span className="lens-time">{at(l.s)}</span><span>{l.t}</span></button></li>)}</ol>}</div></div>;
 }
 /** Report templates in a window, as the first step of a new report. */
 export function Dialog({ label, title, children, primary = true }: { label: React.ReactNode; title: string; children: React.ReactNode; primary?: boolean }) {

@@ -17,8 +17,11 @@ It is an original product by Madvert Labs: general creative-analytics features, 
 ## Sources
 
 - **Own ads**: connect Meta in `/lens/connect`. Google Ads and TikTok come in by CSV. The Growth job reads results, then Lens reads pictures and text. Facebook picture links expire, so each sync replaces them.
-- **Competitors**: a collector posts to `/api/lens/ingest` with a key from `/lens/settings`. `scripts/lens-motion.mjs` sends saved Motion results. Checked 2027-01-01: Meta's official
-  [Ad Library API](https://developers.facebook.com/docs/graph-api/reference/ads_archive/) returns commercial ads only when they reached the EU or UK, so it cannot cover ads shown only in Pakistan.
+- **Competitors**: "Get new ads" (`refresh.ts`) collects public Meta Ad Library ads through the data service in `adlib.ts` (ScrapeCreators today). It runs only when a person with `operate` presses it, one run at a time for the organization, and spends that service's prepaid credits. The key is checked with a real call, stored encrypted in `core.integration_secrets`, and the button appears only while it works. To change the service, write another `AdSource`.
+  `/api/lens/refresh` is internal (`CRON_SECRET`), works in steps and starts its own next step. An ad that is missing from a complete list is marked stopped on the day it was last seen; an incomplete list stops nothing.
+- Checked 2027-01-01: Meta's official [Ad Library API](https://developers.facebook.com/docs/graph-api/reference/ads_archive/) returns commercial ads only when they reached the EU or UK, so it cannot cover ads shown only in Pakistan. Meta's [terms](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/) forbid automated collection without permission: the service does it on its own account, never with our login, and it may stop working.
+- **Collector endpoint** `/api/lens/ingest` (key from `/lens/settings`) still takes ads from any other source. `scripts/lens-motion.mjs` sent the saved Motion results; Motion access ends in January 2027 and nothing in the app calls it.
+- **Pictures and videos**: links of every source expire, so `media.ts` has the Worker `workers/media/worker.js` copy each file into the R2 bucket `madvert-analytics-media`, served from `media.madvertlabs.com/m/<id>`. Needs `MEDIA_URL` and `MEDIA_SECRET`; the Worker holds only the key's SHA-256 (`KEEP_HASH`). Without them the original links stay. A kept copy (`media_kept`) is never replaced by a link.
 - A source can lag. `data_through` is the last day the source checked a brand, and `last_seen_on` the last day it saw the ad. Days are counted to that day, never to today.
 
 ## People and projects
@@ -56,4 +59,4 @@ Keys are stored as a hash, belong to one brand, can only add ad data, and can be
 
 Creator earnings and partnership spend, themes in ad comments, live Google Ads, TikTok and GA4 connections (CSV works), public share links without sign-in.
 
-Tests: `tests/unit/lens.test.ts`, `tests/db/lens.test.ts`, `tests/e2e/lens.spec.ts`.
+Tests: `tests/unit/lens.test.ts`, `tests/unit/lens-adlib.test.ts`, `tests/db/lens.test.ts`, `tests/e2e/lens.spec.ts`.
